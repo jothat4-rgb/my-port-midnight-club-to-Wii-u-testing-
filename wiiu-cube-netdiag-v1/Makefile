@@ -2,7 +2,7 @@ ifeq ($(strip $(DEVKITPRO)),)
 $(error "DEVKITPRO is not set")
 endif
 
-APP_CONTENT := content
+APP_CONTENT := ../content
 APP_NAME := Wii U Cube and Network Diagnostic Test 1
 APP_SHORTNAME := Cube NetDiag 1
 
