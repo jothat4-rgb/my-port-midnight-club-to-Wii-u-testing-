@@ -1,0 +1,52 @@
+name: Wii U Platform Probe 1
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "wiiu-platform-probe-v1/**"
+      - ".github/workflows/wiiu-platform-probe-v1.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build isolated WUT platform probe
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify probe source and bundled test file
+        run: |
+          test -s wiiu-platform-probe-v1/source/main.c
+          test -s wiiu-platform-probe-v1/content/PORT_PROBE.txt
+          grep -q 'WHBLogConsoleInit' wiiu-platform-probe-v1/source/main.c
+          grep -q 'OSInitMutexEx' wiiu-platform-probe-v1/source/main.c
+          grep -q '/vol/content/PORT_PROBE.txt' wiiu-platform-probe-v1/source/main.c
+
+      - name: Build with devkitPro Wii U toolchain
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/work" \
+            -w /work/wiiu-platform-probe-v1 \
+            devkitpro/devkitppc:latest \
+            make
+
+      - name: Verify RPX and WUHB
+        run: |
+          test -s wiiu-platform-probe-v1/wiiu_platform_probe_v1.rpx
+          test -s wiiu-platform-probe-v1/wiiu_platform_probe_v1.wuhb
+          file wiiu-platform-probe-v1/wiiu_platform_probe_v1.rpx
+          ls -lh wiiu-platform-probe-v1/wiiu_platform_probe_v1.rpx wiiu-platform-probe-v1/wiiu_platform_probe_v1.wuhb
+
+      - name: Upload isolated probe builds
+        uses: actions/upload-artifact@v4
+        with:
+          name: wiiu-platform-probe-v1
+          path: |
+            wiiu-platform-probe-v1/wiiu_platform_probe_v1.rpx
+            wiiu-platform-probe-v1/wiiu_platform_probe_v1.wuhb
+          if-no-files-found: error
