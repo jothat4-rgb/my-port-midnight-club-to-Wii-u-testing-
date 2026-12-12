@@ -20,6 +20,14 @@ jobs:
       - name: Download repository
         uses: actions/checkout@v4
 
+      - name: Download official GX2 shader asset
+        run: |
+          mkdir -p wiiu-smoke-test/content
+          curl -L --fail --retry 3 \
+            https://raw.githubusercontent.com/devkitPro/wiiu-examples/master/graphics/gx2/gx2_triangle/content/pos_col_shader.gsh \
+            -o wiiu-smoke-test/content/pos_col_shader.gsh
+          test -s wiiu-smoke-test/content/pos_col_shader.gsh
+
       - name: Build with official devkitPro Wii U toolchain
         run: |
           docker run --rm \
