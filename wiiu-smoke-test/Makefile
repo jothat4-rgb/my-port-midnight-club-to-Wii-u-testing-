@@ -9,7 +9,7 @@ BUILD := build
 SOURCES := source
 DATA :=
 INCLUDES :=
-CONTENT :=
+CONTENT := content
 ICON :=
 TV_SPLASH :=
 DRC_SPLASH :=
@@ -19,7 +19,7 @@ CFLAGS += $(INCLUDE) -D__WIIU__ -D__WUT__
 CXXFLAGS := $(CFLAGS)
 ASFLAGS := -g $(ARCH)
 LDFLAGS = -g $(ARCH) $(RPXSPECS) -Wl,-Map,$(notdir $*.map)
-LIBS := -lwut
+LIBS := -lwut -lm
 LIBDIRS := $(PORTLIBS) $(WUT_ROOT)
 
 ifneq ($(BUILD),$(notdir $(CURDIR)))
