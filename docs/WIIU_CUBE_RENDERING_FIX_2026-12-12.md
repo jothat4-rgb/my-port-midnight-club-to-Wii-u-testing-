@@ -95,3 +95,12 @@ Treat `wiiu-cube-netdiag-v1` as a **known-good reference implementation / copy-f
 5. Record the exact workflow run, source revision, and hardware result for each experiment.
 
 This is the controlled comparison approach: the working version is the reference, and each experiment is a separate copy with a clearly named change.
+
+
+## User-reported `/vol/content` / `/volume/content` popup — unverified clue
+
+The user clarified that they may have seen a popup or message during the upload/restart process mentioning something resembling `/vol/content` or `/volume/content`. They did not capture it and cannot confirm the exact text, source, or meaning. This is **not confirmed evidence** of a runtime file-loading failure or a successful content mount. Keep it as an unverified observation only.
+
+What the repository does establish is that the successful build stages `pos_col_shader.gsh` in the project's `content/` directory and uses `APP_CONTENT := ../content` for WUHB packaging. The successful C program itself loads the generated embedded shader array; it does not open `/vol/content/pos_col_shader.gsh` at runtime. We therefore cannot connect the remembered popup to the corrected packaging path or claim that content packaging caused the cube to render.
+
+If a similar message appears again, capture its exact wording/photo. Investigate it in a separate test while preserving `wiiu-cube-netdiag-v1` unchanged.
