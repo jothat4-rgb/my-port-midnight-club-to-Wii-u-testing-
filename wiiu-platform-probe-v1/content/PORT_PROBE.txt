@@ -1,0 +1,1 @@
+MIDNIGHT CLUB 3 WII U PORT PLATFORM PROBE\nBundled-content read test: PASS if this text appears in the on-screen log.\n
