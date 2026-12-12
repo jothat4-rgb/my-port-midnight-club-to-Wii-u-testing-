@@ -63,3 +63,35 @@ The new network diagnostics, ACK handling, and extra error checks are important 
 ## Preserve this known-good milestone
 
 Do not overwrite or delete the earlier colour test, Cube Test 11, Network Diagnostic Test 1, or this combined test. Use the successful `wiiu-cube-netdiag-v1` renderer as the reference when building the next graphics test.
+
+
+## Important earlier file-path issue: `/vol/content`
+
+The earlier troubleshooting included an attempt to load the shader at runtime from:
+
+```
+/vol/content/pos_col_shader.gsh
+```
+
+That approach failed on the earlier cube attempts. Keep this detail in the record because it may be relevant when testing file access and WUHB packaging later.
+
+The successful combined test takes a different route:
+
+- During GitHub Actions, the workflow downloads the official `pos_col_shader.gsh` into `wiiu-cube-netdiag-v1/content/`.
+- The workflow reads those exact bytes and generates `wiiu-cube-netdiag-v1/source/pos_col_shader.h`.
+- The C program includes that generated header and passes the in-memory array `pos_col_shader_gsh` to `WHBGfxLoadGFDShaderGroup`.
+- The C program does **not** open `/vol/content/pos_col_shader.gsh` at runtime.
+
+So the known-good result proves the embedded-shader route works. It does not prove that runtime loading from `/vol/content` works. The shader file is also present in the WUHB content folder because the Makefile packages `../content`, but the successful renderer uses the embedded array rather than opening that file.
+
+## How to reuse this result later
+
+Treat `wiiu-cube-netdiag-v1` as a **known-good reference implementation / copy-from baseline**, not as something to overwrite. When another graphics test is made:
+
+1. Make a separate version or folder; preserve this working one unchanged.
+2. Start by copying the shader embedding and GX2 setup path from this version.
+3. Change one major thing at a time (for example, embedded shader versus runtime `/vol/content` loading) so the result tells us which change mattered.
+4. Keep the same Termux stage diagnostics so a failure can be located.
+5. Record the exact workflow run, source revision, and hardware result for each experiment.
+
+This is the controlled comparison approach: the working version is the reference, and each experiment is a separate copy with a clearly named change.
