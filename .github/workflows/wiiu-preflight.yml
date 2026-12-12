@@ -1,0 +1,61 @@
+# Baseline checks before the Wii U port starts.
+#
+# This deliberately does NOT try to build a Wii U executable yet: the
+# repository has no Wii U platform backend or devkitPPC/WUT build target.
+# It verifies the existing portable toolkit first and records that gap.
+
+name: Wii U port baseline
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/wiiu-preflight.yml"
+      - "CMakeLists.txt"
+      - "xboxrecomp/**"
+      - "src/**"
+      - "tools/**"
+      - "config/**"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  existing-tests:
+    name: Existing project tests
+    uses: ./.github/workflows/ci.yml
+
+  platform-audit:
+    name: Wii U platform readiness
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check platform hooks
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Checking whether a Wii U target already exists..."
+          if grep -R -n -E 'NINTENDO_WIIU|WIIU|Wii U|wiiu' \
+              CMakeLists.txt xboxrecomp/CMakeLists.txt src xboxrecomp/src \
+              --exclude-dir=third_party; then
+            echo "Wii U-related references found; review them before porting."
+          else
+            echo "No Wii U platform backend found yet."
+          fi
+
+          echo
+          echo "Existing platform hooks:"
+          grep -n -E 'NINTENDO_SWITCH|ANDROID|WIN32|UNIX' CMakeLists.txt
+          echo
+          echo "This is a readiness audit, not a Wii U binary build."
+          {
+            echo "### Wii U platform readiness"
+            echo "- Existing project tests are run by the reusable CI workflow."
+            echo "- A Wii U backend is not present in the current source tree."
+            echo "- A native Wii U target still needs devkitPPC/WUT integration,"
+            echo "  Wii U graphics/audio/input/storage backends, and packaging."
+            echo "- No Xbox disc data or generated game code is uploaded by this job."
+          } >> "$GITHUB_STEP_SUMMARY"
