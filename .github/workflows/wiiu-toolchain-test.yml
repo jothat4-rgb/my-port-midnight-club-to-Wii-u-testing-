@@ -20,13 +20,33 @@ jobs:
       - name: Download repository
         uses: actions/checkout@v4
 
-      - name: Download official GX2 shader asset
+      - name: Download and embed official GX2 shader
         run: |
           mkdir -p wiiu-smoke-test/content
           curl -L --fail --retry 3 \
             https://raw.githubusercontent.com/devkitPro/wiiu-examples/master/graphics/gx2/gx2_triangle/content/pos_col_shader.gsh \
             -o wiiu-smoke-test/content/pos_col_shader.gsh
           test -s wiiu-smoke-test/content/pos_col_shader.gsh
+          python3 - <<'PY'
+          from pathlib import Path
+          source = Path("wiiu-smoke-test/content/pos_col_shader.gsh").read_bytes()
+          lines = []
+          for offset in range(0, len(source), 12):
+              chunk = source[offset:offset + 12]
+              lines.append("    " + ", ".join(f"0x{byte:02x}" for byte in chunk) + ",")
+          header = (
+              "#ifndef POS_COL_SHADER_H\\n"
+              "#define POS_COL_SHADER_H\\n"
+              "#include <stddef.h>\\n"
+              "static const unsigned char pos_col_shader_gsh[] __attribute__((aligned(64))) = {\\n"
+              + "\\n".join(lines) + "\\n"
+              "};\\n"
+              "static const size_t pos_col_shader_gsh_size = sizeof(pos_col_shader_gsh);\\n"
+              "#endif\\n"
+          )
+          Path("wiiu-smoke-test/source/pos_col_shader.h").write_text(header)
+          print(f"Embedded {len(source)} shader bytes into C header")
+          PY
 
       - name: Build with official devkitPro Wii U toolchain
         run: |
