@@ -1,0 +1,1 @@
+Wii U Platform Probe v2 bundled-content check.\nIf this text is visible in the on-screen log, /vol/content access worked.\n
