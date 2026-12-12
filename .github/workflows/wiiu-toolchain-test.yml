@@ -34,15 +34,16 @@ jobs:
           for offset in range(0, len(source), 12):
               chunk = source[offset:offset + 12]
               lines.append("    " + ", ".join(f"0x{byte:02x}" for byte in chunk) + ",")
+          nl = chr(10)
           header = (
-              "#ifndef POS_COL_SHADER_H\\n"
-              "#define POS_COL_SHADER_H\\n"
-              "#include <stddef.h>\\n"
-              "static const unsigned char pos_col_shader_gsh[] __attribute__((aligned(64))) = {\\n"
-              + "\\n".join(lines) + "\\n"
-              "};\\n"
-              "static const size_t pos_col_shader_gsh_size = sizeof(pos_col_shader_gsh);\\n"
-              "#endif\\n"
+              "#ifndef POS_COL_SHADER_H" + nl
+              + "#define POS_COL_SHADER_H" + nl
+              + "#include <stddef.h>" + nl
+              + "static const unsigned char pos_col_shader_gsh[] __attribute__((aligned(64))) = {" + nl
+              + nl.join(lines) + nl
+              + "};" + nl
+              + "static const size_t pos_col_shader_gsh_size = sizeof(pos_col_shader_gsh);" + nl
+              + "#endif" + nl
           )
           Path("wiiu-smoke-test/source/pos_col_shader.h").write_text(header)
           print(f"Embedded {len(source)} shader bytes into C header")
