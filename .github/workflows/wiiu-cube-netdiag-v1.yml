@@ -1,0 +1,73 @@
+name: Wii U Cube and Network Diagnostic Test 1
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "wiiu-cube-netdiag-v1/**"
+      - ".github/workflows/wiiu-cube-netdiag-v1.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build combined GX2 and UDP diagnostic
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download and embed official GX2 shader
+        run: |
+          mkdir -p wiiu-cube-netdiag-v1/content
+          curl -L --fail --retry 3 \
+            https://raw.githubusercontent.com/devkitPro/wiiu-examples/master/graphics/gx2/gx2_triangle/content/pos_col_shader.gsh \
+            -o wiiu-cube-netdiag-v1/content/pos_col_shader.gsh
+          test -s wiiu-cube-netdiag-v1/content/pos_col_shader.gsh
+          python3 - <<'PY'
+          from pathlib import Path
+          source = Path("wiiu-cube-netdiag-v1/content/pos_col_shader.gsh").read_bytes()
+          lines = []
+          for offset in range(0, len(source), 12):
+              chunk = source[offset:offset + 12]
+              lines.append("    " + ", ".join(f"0x{byte:02x}" for byte in chunk) + ",")
+          nl = chr(10)
+          header = (
+              "#ifndef POS_COL_SHADER_H" + nl
+              + "#define POS_COL_SHADER_H" + nl
+              + "#include <stddef.h>" + nl
+              + "static const unsigned char pos_col_shader_gsh[] __attribute__((aligned(64))) = {" + nl
+              + nl.join(lines) + nl
+              + "};" + nl
+              + "static const size_t pos_col_shader_gsh_size = sizeof(pos_col_shader_gsh);" + nl
+              + "#endif" + nl
+          )
+          Path("wiiu-cube-netdiag-v1/source/pos_col_shader.h").write_text(header)
+          print(f"Embedded {len(source)} shader bytes into C header")
+          PY
+
+      - name: Build with devkitPro Wii U toolchain
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/work" \
+            -w /work/wiiu-cube-netdiag-v1 \
+            devkitpro/devkitppc:latest \
+            make
+
+      - name: Verify RPX and WUHB
+        run: |
+          test -s wiiu-cube-netdiag-v1/wiiu_cube_netdiag_v1.rpx
+          test -s wiiu-cube-netdiag-v1/wiiu_cube_netdiag_v1.wuhb
+          file wiiu-cube-netdiag-v1/wiiu_cube_netdiag_v1.rpx
+          ls -lh wiiu-cube-netdiag-v1/wiiu_cube_netdiag_v1.rpx wiiu-cube-netdiag-v1/wiiu_cube_netdiag_v1.wuhb
+
+      - name: Upload test builds
+        uses: actions/upload-artifact@v4
+        with:
+          name: wiiu-cube-network-diagnostic-test-v1
+          path: |
+            wiiu-cube-netdiag-v1/wiiu_cube_netdiag_v1.rpx
+            wiiu-cube-netdiag-v1/wiiu_cube_netdiag_v1.wuhb
+          if-no-files-found: error
