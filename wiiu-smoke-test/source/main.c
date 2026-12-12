@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "pos_col_shader.h"
 
 #define CUBE_VERTICES 36
 #define FACE_COUNT 6
@@ -121,37 +122,8 @@ static void buildCube(float angle, float positions[CUBE_VERTICES * 4],
 
 static bool loadShader(WHBGfxShaderGroup *group)
 {
-    FILE *file = fopen("/vol/content/pos_col_shader.gsh", "rb");
-    if (!file)
-        return false;
-
-    if (fseek(file, 0, SEEK_END) != 0) {
-        fclose(file);
-        return false;
-    }
-
-    long size = ftell(file);
-    if (size <= 0 || fseek(file, 0, SEEK_SET) != 0) {
-        fclose(file);
-        return false;
-    }
-
-    void *data = malloc((size_t)size);
-    if (!data) {
-        fclose(file);
-        return false;
-    }
-
-    bool readOk = fread(data, 1, (size_t)size, file) == (size_t)size;
-    fclose(file);
-
-    bool loaded = false;
-    if (readOk) {
-        loaded = WHBGfxLoadGFDShaderGroup(group, 0, data);
-    }
-    free(data);
-
-    if (!loaded)
+    /* Shader bytes are compiled into the RPX; no /vol/content file lookup. */
+    if (!WHBGfxLoadGFDShaderGroup(group, 0, pos_col_shader_gsh))
         return false;
 
     WHBGfxInitShaderAttribute(group, "aPosition", 0, 0,
@@ -172,7 +144,7 @@ int main(int argc, char **argv)
 
     WHBGfxShaderGroup shader = {0};
     if (!loadShader(&shader)) {
-        OSFatal("Cube test: could not load GX2 shader from /vol/content");
+        OSFatal("Cube test: embedded GX2 shader could not be loaded");
         WHBGfxShutdown();
         WHBProcShutdown();
         return 1;
