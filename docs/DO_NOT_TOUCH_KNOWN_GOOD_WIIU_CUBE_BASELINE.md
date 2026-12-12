@@ -72,3 +72,12 @@ The earlier source currently present in the repository at `wiiu-smoke-test/sourc
 ## Full technical change record
 
 See [Wii U Cube Rendering Fix — Change Record](WIIU_CUBE_RENDERING_FIX_2026-12-12.md).
+
+
+## Correction: `/vol/content` observation is UNCONFIRMED
+
+**Important clarification from the user:** During the upload/restart process, the user thinks they may have seen a popup or message mentioning something like `/vol/content` or `/volume/content`. They did not capture or verify the message and cannot confirm its exact wording, where it appeared, or what action produced it. Treat this only as an unverified recollection—not as proof that WUHB content packaging was corrected, that a file was installed at that path, or that the Wii U successfully accessed that path.
+
+The known-good source code loads the shader from its embedded in-memory array. The workflow also stages the downloaded shader under the project's `content/` directory and the Makefile points WUHB packaging at `../content`. Those are verifiable build-side facts. They do not establish that the user's remembered popup referred to that process, nor that `/vol/content` was the cause of the earlier failure or later success.
+
+For future investigation, preserve the user's recollection as a clue only. If the message appears again, capture its exact text or a photograph/screenshot before drawing conclusions. A separate controlled test can later investigate runtime access to `/vol/content`, without changing the protected v1 baseline.
