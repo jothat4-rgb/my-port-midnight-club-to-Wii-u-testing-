@@ -1,0 +1,53 @@
+name: Wii U Platform Probe 2
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "wiiu-platform-probe-v2/**"
+      - ".github/workflows/wiiu-platform-probe-v2.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build isolated WUT platform probe with UDP diagnostics
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify v2 source and bundled content
+        run: |
+          test -s wiiu-platform-probe-v2/source/main.c
+          test -s wiiu-platform-probe-v2/content/PORT_PROBE.txt
+          grep -q 'WHBLogConsoleInit' wiiu-platform-probe-v2/source/main.c
+          grep -q 'MSG_DONTWAIT' wiiu-platform-probe-v2/source/main.c
+          grep -q 'ACK_TIMEOUT_MS 350' wiiu-platform-probe-v2/source/main.c
+          grep -q '10.197.195.254' wiiu-platform-probe-v2/source/main.c
+
+      - name: Build with devkitPro Wii U toolchain
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/work" \
+            -w /work/wiiu-platform-probe-v2 \
+            devkitpro/devkitppc:latest \
+            make
+
+      - name: Verify RPX and WUHB
+        run: |
+          test -s wiiu-platform-probe-v2/wiiu_platform_probe_v2.rpx
+          test -s wiiu-platform-probe-v2/wiiu_platform_probe_v2.wuhb
+          file wiiu-platform-probe-v2/wiiu_platform_probe_v2.rpx
+          ls -lh wiiu-platform-probe-v2/wiiu_platform_probe_v2.rpx wiiu-platform-probe-v2/wiiu_platform_probe_v2.wuhb
+
+      - name: Upload v2 build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: wiiu-platform-probe-v2
+          path: |
+            wiiu-platform-probe-v2/wiiu_platform_probe_v2.rpx
+            wiiu-platform-probe-v2/wiiu_platform_probe_v2.wuhb
+          if-no-files-found: error
