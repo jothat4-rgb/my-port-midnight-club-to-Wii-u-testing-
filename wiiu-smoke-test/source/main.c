@@ -1,6 +1,6 @@
 #include <whb/proc.h>
+#include <whb/gfx.h>
 #include <whb/log.h>
-#include <whb/log_console.h>
 
 int main(int argc, char **argv)
 {
@@ -8,14 +8,35 @@ int main(int argc, char **argv)
     (void)argv;
 
     WHBProcInit();
-    WHBLogConsoleInit();
-    WHBLogPrintf("Wii U toolchain test: success!");
+    WHBLogInit();
+    WHBLogPrintf("Wii U GX2 graphics test starting.");
 
-    while (WHBProcIsRunning()) {
-        WHBLogConsoleDraw();
+    if (!WHBGfxInit()) {
+        WHBLogPrintf("ERROR: WHBGfxInit failed.");
+        WHBLogDeinit();
+        WHBProcShutdown();
+        return 1;
     }
 
-    WHBLogConsoleFree();
+    WHBLogPrintf("GX2 graphics initialized. TV should be blue; GamePad should be magenta.");
+
+    while (WHBProcIsRunning()) {
+        WHBGfxBeginRender();
+
+        WHBGfxBeginRenderTV();
+        WHBGfxClearColor(0.0f, 0.0f, 1.0f, 1.0f);
+        WHBGfxFinishRenderTV();
+
+        WHBGfxBeginRenderDRC();
+        WHBGfxClearColor(1.0f, 0.0f, 1.0f, 1.0f);
+        WHBGfxFinishRenderDRC();
+
+        WHBGfxFinishRender();
+    }
+
+    WHBLogPrintf("GX2 graphics test exiting.");
+    WHBGfxShutdown();
+    WHBLogDeinit();
     WHBProcShutdown();
     return 0;
 }
