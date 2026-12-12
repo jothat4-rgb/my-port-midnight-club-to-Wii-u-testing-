@@ -2,6 +2,10 @@ ifeq ($(strip $(DEVKITPRO)),)
 $(error "DEVKITPRO is not set")
 endif
 
+APP_CONTENT := ../content
+APP_NAME := Wii U 3D Cube Test 11
+APP_SHORTNAME := Cube Test 11
+
 include $(DEVKITPRO)/wut/share/wut_rules
 
 TARGET := wiiu_smoke_test
@@ -9,7 +13,6 @@ BUILD := build
 SOURCES := source
 DATA :=
 INCLUDES :=
-APP_CONTENT := ../content
 ICON :=
 TV_SPLASH :=
 DRC_SPLASH :=
