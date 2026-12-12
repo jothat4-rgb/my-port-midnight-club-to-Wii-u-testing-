@@ -1,0 +1,45 @@
+name: Wii U toolchain smoke test
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "wiiu-smoke-test/**"
+      - ".github/workflows/wiiu-toolchain-test.yml"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-wiiu-test:
+    name: Build a tiny native Wii U test app
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download repository
+        uses: actions/checkout@v4
+
+      - name: Build with official devkitPro Wii U toolchain
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/work" \
+            -w /work/wiiu-smoke-test \
+            devkitpro/devkitppc:latest \
+            make
+
+      - name: Check that Wii U files were created
+        run: |
+          test -s wiiu-smoke-test/wiiu_smoke_test.rpx
+          test -s wiiu-smoke-test/wiiu_smoke_test.wuhb
+          file wiiu-smoke-test/wiiu_smoke_test.rpx
+          ls -lh wiiu-smoke-test/wiiu_smoke_test.rpx wiiu-smoke-test/wiiu_smoke_test.wuhb
+
+      - name: Save RPX and WUHB files
+        uses: actions/upload-artifact@v4
+        with:
+          name: wiiu-smoke-test-build
+          path: |
+            wiiu-smoke-test/wiiu_smoke_test.rpx
+            wiiu-smoke-test/wiiu_smoke_test.wuhb
+          if-no-files-found: error
