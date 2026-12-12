@@ -1,3 +1,6 @@
+> [!CAUTION]
+> **KNOWN-GOOD HARDWARE-TESTED BASELINE — DO NOT MODIFY OR OVERWRITE.** The Wii U GamePad successfully displayed the 3D cube on 2026-12-12. Make a separate version/folder for experiments. Read the [DO NOT TOUCH baseline record](../../docs/DO_NOT_TOUCH_KNOWN_GOOD_WIIU_CUBE_BASELINE.md) before changing anything.
+
 # Wii U Cube + Network Diagnostic Test 1
 
 This is a separate test. It does not replace the known-good color test, Cube Test 11, or Network Diagnostic Test 1.
