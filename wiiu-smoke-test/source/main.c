@@ -12,12 +12,14 @@ int main(int argc, char **argv)
     while (WHBProcIsRunning()) {
         WHBGfxBeginRender();
 
+        /* TV screen: YELLOW */
         WHBGfxBeginRenderTV();
-        WHBGfxClearColor(0.0f, 0.0f, 1.0f, 1.0f);
+        WHBGfxClearColor(1.0f, 1.0f, 0.0f, 1.0f);
         WHBGfxFinishRenderTV();
 
+        /* Wii U GamePad screen: BLUE */
         WHBGfxBeginRenderDRC();
-        WHBGfxClearColor(1.0f, 0.0f, 1.0f, 1.0f);
+        WHBGfxClearColor(0.0f, 0.0f, 1.0f, 1.0f);
         WHBGfxFinishRenderDRC();
 
         WHBGfxFinishRender();
