@@ -1,0 +1,65 @@
+# Wii U Cube Rendering Fix — Change Record
+
+Date: 2026-12-12
+
+## Hardware result
+
+The Wii U Cube + Network Diagnostic Test 1 was launched on real hardware. The GamePad displayed the multicolour 3D cube. The Black phone's Termux receiver recorded these successful stages from the Wii U:
+
+- `startup`: combined test started
+- `network`: UDP receiver acknowledged the Wii U
+- `shader_load`: embedded GX2 shader loaded successfully
+- `position_buffer`: position vertex buffer created
+- `colour_buffer`: colour vertex buffer created
+- `graphics_setup`: shader and both vertex buffers ready
+- `first_frame`: vertex data populated and TV/GamePad draw calls issued
+
+The photograph independently confirms that the GamePad displayed the cube. The log confirms the TV draw call was issued, but a TV photograph or user confirmation is needed to independently confirm the TV image.
+
+## Files compared
+
+- Successful implementation: `wiiu-cube-netdiag-v1/source/main.c`
+- Earlier cube rendering implementation available in the repository: `wiiu-smoke-test/source/main.c`
+- Successful build workflow: `.github/workflows/wiiu-cube-netdiag-v1.yml`
+
+The earlier and successful C sources share the same essential cube renderer: the same cube corner/face data, CPU-side rotation and projection, face sorting, vertex attribute names, GX2R buffer layout, shader setup calls, and TV/GamePad draw sequence. In other words, the successful test did not introduce a completely different 3D drawing method.
+
+## Changes in the successful combined test
+
+1. **Shader data is generated from the official devkitPro GX2 triangle example during the workflow.** The workflow downloads `pos_col_shader.gsh` and converts its exact bytes into `source/pos_col_shader.h`.
+2. **The generated shader byte array is explicitly 64-byte aligned** with `__attribute__((aligned(64)))`.
+3. **Shader data is checked before loading.** The code checks that the blob is at least four bytes and begins with the `Gfx2` signature, then calls `WHBGfxLoadGFDShaderGroup`.
+4. **The shader-load result is checked and reported.** Attribute setup and fetch-shader initialization occur only after the load call reports success.
+5. **Vertex-buffer creation results are checked.** Position and colour buffers are created in sequence; colour-buffer creation is attempted only if position-buffer creation succeeded.
+6. **Vertex-buffer locks are checked.** The code checks both returned pointers before copying vertex data. A null lock stops the cube loop instead of blindly copying through a null pointer.
+7. **A live diagnostic channel was added.** Each major stage is sent over UDP to the Black phone, with acknowledgements and retries. Local `OSReport` messages are also emitted.
+8. **Failure handling was added.** If shader or buffer setup fails, the program skips dependent cube drawing and stays in its status-render loop while the Wii U process remains alive. This cannot guarantee recovery from a true GPU/system hang.
+9. **The build workflow embeds the shader into the RPX.** The running game does not need to open a shader file from `/vol/content`.
+
+## What most likely fixed the cube
+
+**Leading candidate: the shader blob supplied to the Wii U is now the exact official GFD shader file, generated directly by the workflow, and its byte array is explicitly 64-byte aligned.**
+
+This is the strongest specific difference in the shader-loading path that could explain why the GX2 shader now loads and the cube appears. The new log confirms the shader load succeeded, and the hardware image confirms rendering followed.
+
+However, this is a well-supported hypothesis, not a proven single-variable diagnosis. The successful test changed several things together, and we did not run a controlled test changing only the shader source or only its alignment. The added validation checks report problems; by themselves, they do not make an invalid shader valid.
+
+The new network diagnostics, ACK handling, and extra error checks are important for visibility and safer failure handling, but they are not themselves the likely cause of the cube becoming visible.
+
+## What is confirmed versus not yet confirmed
+
+### Confirmed
+- The embedded shader passed the new signature check and the GX2 shader-load function returned success.
+- Both GX2R vertex buffers were created.
+- The first frame's vertex data was populated.
+- TV and GamePad draw calls were issued.
+- The GamePad photograph shows the multicolour cube.
+
+### Still to verify
+- Whether the cube is continuously rotating or is stationary.
+- Whether the TV also displays the cube (the log says its draw call was issued, but the supplied photograph is of the GamePad).
+- Whether the 64-byte alignment, the exact official shader bytes, or another simultaneous change was the decisive single cause.
+
+## Preserve this known-good milestone
+
+Do not overwrite or delete the earlier colour test, Cube Test 11, Network Diagnostic Test 1, or this combined test. Use the successful `wiiu-cube-netdiag-v1` renderer as the reference when building the next graphics test.
