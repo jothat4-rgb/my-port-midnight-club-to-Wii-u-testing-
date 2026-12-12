@@ -1,6 +1,8 @@
 #include <whb/proc.h>
 #include <whb/gfx.h>
 #include <coreinit/debug.h>
+#include <coreinit/time.h>
+#include <coreinit/thread.h>
 #include <arpa/inet.h>
 #include <sys/socket.h>
 #include <sys/time.h>
@@ -53,23 +55,38 @@ static bool sendDiagnostic(unsigned int seq, const char *level,
 
         struct sockaddr_in from;
         socklen_t fromLength = sizeof(from);
-        ssize_t received = recvfrom(g_socket, ack, sizeof(ack) - 1, 0,
-            (struct sockaddr *)&from, &fromLength);
+        ssize_t received = -1;
+        OSTime waitStarted = OSGetTime();
+        const OSTime waitLimit = OSSecondsToTicks(ACK_TIMEOUT_SEC);
+
+        while ((OSGetTime() - waitStarted) < waitLimit) {
+            fromLength = sizeof(from);
+            received = recvfrom(g_socket, ack, sizeof(ack) - 1, MSG_DONTWAIT,
+                (struct sockaddr *)&from, &fromLength);
+            if (received >= 0)
+                break;
+            if (errno != EWOULDBLOCK && errno != EAGAIN) {
+                OSReport("[NETDIAG] recvfrom failed seq=%u errno=%d attempt=%d\\n",
+                         seq, errno, attempt);
+                break;
+            }
+            OSYieldThread();
+        }
 
         if (received < 0) {
-            OSReport("[NETDIAG] ACK timeout/receive error seq=%u errno=%d attempt=%d\n",
-                     seq, errno, attempt);
+            OSReport("[NETDIAG] ACK not received within %d seconds seq=%u attempt=%d errno=%d\\n",
+                     ACK_TIMEOUT_SEC, seq, attempt, errno);
             continue;
         }
 
-        ack[received] = '\0';
-        if (strstr(ack, "\"type\": \"ack\"") &&
+        ack[received] = '\\0';
+        if (strstr(ack, "\\"type\\": \\"ack\\"") &&
             strstr(ack, expected)) {
-            OSReport("[NETDIAG] ACK OK seq=%u attempt=%d\n", seq, attempt);
+            OSReport("[NETDIAG] ACK OK seq=%u attempt=%d\\n", seq, attempt);
             return true;
         }
 
-        OSReport("[NETDIAG] unexpected reply seq=%u: %s\n", seq, ack);
+        OSReport("[NETDIAG] unexpected reply seq=%u: %s\\n", seq, ack);
     }
 
     OSReport("[NETDIAG] DELIVERY FAILED seq=%u after %d attempts\n",
@@ -83,17 +100,6 @@ static bool startNetworkDiagnostic(void)
     g_socket = socket(AF_INET, SOCK_DGRAM, 0);
     if (g_socket < 0) {
         OSReport("[NETDIAG] socket() failed errno=%d\n", errno);
-        return false;
-    }
-
-    struct timeval timeout;
-    timeout.tv_sec = ACK_TIMEOUT_SEC;
-    timeout.tv_usec = 0;
-    if (setsockopt(g_socket, SOL_SOCKET, SO_RCVTIMEO,
-                   &timeout, sizeof(timeout)) < 0) {
-        OSReport("[NETDIAG] setsockopt(SO_RCVTIMEO) failed errno=%d\n", errno);
-        close(g_socket);
-        g_socket = -1;
         return false;
     }
 
