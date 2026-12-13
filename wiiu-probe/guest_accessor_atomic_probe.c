@@ -148,6 +148,19 @@ __attribute__((used, noinline))
 uint32_t probe_export_guest_rd32(uint32_t a) { return guest_rd32(a); }
 __attribute__((used, noinline))
 void probe_export_guest_wr32(uint32_t a, uint32_t v) { guest_wr32(a, v); }
+__attribute__((used, noinline))
+uint64_t probe_export_guest_scalar(uint32_t a, uint8_t b, uint16_t h,
+                                   uint64_t q, float f, double d)
+{
+    guest_wr8(a, b);
+    guest_wr16(a + 1u, h);
+    guest_wr64(a + 3u, q);
+    guest_wrf(a + 11u, f);
+    guest_wrd(a + 15u, d);
+    return (uint64_t)guest_rd8(a) + (uint64_t)guest_rd16(a + 1u) +
+           guest_rd64(a + 3u) + (uint64_t)guest_rdf(a + 11u) +
+           (uint64_t)guest_rdd(a + 15u);
+}
 
 #ifndef PROBE_COMPILE_ONLY
 #include <stdio.h>
