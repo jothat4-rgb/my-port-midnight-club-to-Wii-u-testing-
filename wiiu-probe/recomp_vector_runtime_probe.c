@@ -7,7 +7,6 @@
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
-#define RECOMP_GENERATED_CODE 1
 #include "recomp_types.h"
 
 ptrdiff_t g_xbox_mem_offset;
