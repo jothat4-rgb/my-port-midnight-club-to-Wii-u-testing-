@@ -54,6 +54,14 @@ jobs:
             -o guest_accessor_strict_host
           ./guest_accessor_strict_host
 
+      - name: Test actual XMM and MMX runtime helpers on host
+        run: |
+          cc -std=c11 -O2 -Wall -Wextra -Werror \
+            -Ixboxrecomp/templates/runtime \
+            wiiu-probe/recomp_vector_runtime_probe.c \
+            -o recomp_vector_runtime_probe_host
+          ./recomp_vector_runtime_probe_host
+
   compile-probe:
     runs-on: ubuntu-latest
     container:
@@ -195,6 +203,22 @@ jobs:
           cat build/wiiu-probe/guest_accessor_strict.s
           grep -Eq 'lwarx' build/wiiu-probe/guest_accessor_strict.s
           grep -Eq 'stwcx' build/wiiu-probe/guest_accessor_strict.s
+
+      - name: Compile actual XMM and MMX runtime helpers for PowerPC
+        run: |
+          export PATH="$DEVKITPPC/bin:$PATH"
+          common_flags="-std=c11 -mcpu=750 -mhard-float -O2 -Wall -Wextra -Werror -ffreestanding -fno-builtin -Ixboxrecomp/templates/runtime"
+
+          powerpc-eabi-gcc $common_flags -DPROBE_COMPILE_ONLY \
+            -c wiiu-probe/recomp_vector_runtime_probe.c \
+            -o build/wiiu-probe/recomp_vector_runtime_probe.o
+          powerpc-eabi-gcc $common_flags -DPROBE_COMPILE_ONLY \
+            -S wiiu-probe/recomp_vector_runtime_probe.c \
+            -o build/wiiu-probe/recomp_vector_runtime_probe.s
+
+          echo "===== ACTUAL RECOMP XMM/MMX PPC ASSEMBLY ====="
+          cat build/wiiu-probe/recomp_vector_runtime_probe.s
+          powerpc-eabi-objdump -dr build/wiiu-probe/recomp_vector_runtime_probe.o
 
       - name: Check guest-memory PowerPC assembly
         run: |
