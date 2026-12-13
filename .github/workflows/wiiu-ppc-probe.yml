@@ -56,7 +56,7 @@ jobs:
 
       - name: Test actual XMM and MMX runtime helpers on host
         run: |
-          cc -std=c11 -O2 -Wall -Wextra -Werror \
+          cc -std=c11 -O2 -Wall -Wextra -Werror -DRECOMP_GENERATED_CODE=1 \
             -Ixboxrecomp/templates/runtime \
             wiiu-probe/recomp_vector_runtime_probe.c \
             -o recomp_vector_runtime_probe_host
