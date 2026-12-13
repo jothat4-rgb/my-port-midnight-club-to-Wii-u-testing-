@@ -15,6 +15,7 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+
       - name: Run little-endian guest-memory tests
         run: |
           cc -std=c11 -O2 -Wall -Wextra -Werror \
@@ -22,6 +23,15 @@ jobs:
             wiiu-probe/guest_memory_le_test.c \
             -o guest_memory_le_test
           ./guest_memory_le_test
+
+      - name: Run guest-memory assembly probe host tests
+        run: |
+          cc -std=c11 -O2 -Wall -Wextra -Werror \
+            -DRUN_HOST_PROBE_TEST \
+            -Iwiiu-probe \
+            wiiu-probe/guest_memory_le_probe.c \
+            -o guest_memory_le_probe_host
+          ./guest_memory_le_probe_host
 
   compile-probe:
     runs-on: ubuntu-latest
@@ -81,7 +91,6 @@ jobs:
           export PATH="$DEVKITPPC/bin:$PATH"
           common_flags="-std=c11 -mcpu=750 -mhard-float -O2 -Wall -Wextra -Werror -Iwiiu-probe"
 
-          # Default header behavior: every guest byte access is volatile.
           powerpc-eabi-gcc $common_flags \
             -c wiiu-probe/guest_memory_le_optimization_probe.c \
             -o build/wiiu-probe/guest_memory_le_volatile_o2.o
@@ -89,7 +98,6 @@ jobs:
             -S wiiu-probe/guest_memory_le_optimization_probe.c \
             -o build/wiiu-probe/guest_memory_le_volatile_o2.s
 
-          # Comparison only: explicitly remove volatile from guest byte accesses.
           powerpc-eabi-gcc $common_flags -DRECOMP_MEM_VOLATILE= \
             -c wiiu-probe/guest_memory_le_optimization_probe.c \
             -o build/wiiu-probe/guest_memory_le_nonvolatile_o2.o
@@ -107,6 +115,29 @@ jobs:
           echo "===== NON-VOLATILE OBJECT DISASSEMBLY ====="
           powerpc-eabi-objdump -dr build/wiiu-probe/guest_memory_le_nonvolatile_o2.o
 
+      - name: Compile new guest-memory assembly probes
+        run: |
+          export PATH="$DEVKITPPC/bin:$PATH"
+          common_flags="-std=c11 -mcpu=750 -mhard-float -O2 -Wall -Wextra -Werror -ffreestanding -Iwiiu-probe"
+
+          powerpc-eabi-gcc $common_flags \
+            -S wiiu-probe/guest_memory_le_probe.c \
+            -o build/wiiu-probe/guest_memory_le_probe_volatile.s
+
+          powerpc-eabi-gcc $common_flags -DRECOMP_MEM_VOLATILE= \
+            -S wiiu-probe/guest_memory_le_probe.c \
+            -o build/wiiu-probe/guest_memory_le_probe_nonvolatile.s
+
+          echo "===== NEW VOLATILE ASSEMBLY ====="
+          cat build/wiiu-probe/guest_memory_le_probe_volatile.s
+
+          echo "===== NEW NON-VOLATILE ASSEMBLY ====="
+          cat build/wiiu-probe/guest_memory_le_probe_nonvolatile.s
+
+      - name: Check guest-memory PowerPC assembly
+        run: |
+          python3 wiiu-probe/check_le_probe_asm.py
+
       - name: Verify PowerPC object formats
         run: |
           export PATH="$DEVKITPPC/bin:$PATH"
@@ -117,7 +148,7 @@ jobs:
             powerpc-eabi-nm "$object"
           done
 
-      - name: Save compiled objects
+      - name: Save compiled objects and assembly
         uses: actions/upload-artifact@v4
         with:
           name: wiiu-powerpc-feasibility-probe
