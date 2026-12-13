@@ -31,7 +31,7 @@ static void set_u16_le(unsigned offset, uint16_t v)
     guest_backing[offset + 1] = (uint8_t)(v >> 8);
 }
 
-static int test_xmm_guest_memory(void)
+static __attribute__((used)) int test_xmm_guest_memory(void)
 {
     RecompXmm x;
     const uint32_t fbits[4] = {
@@ -67,7 +67,7 @@ static int test_xmm_guest_memory(void)
     return 0;
 }
 
-static int test_mmx_guest_memory_and_lanes(void)
+static __attribute__((used)) int test_mmx_guest_memory_and_lanes(void)
 {
     RecompMmx a, b, sum, shuffled;
     for (unsigned i = 0; i < 8; ++i)
@@ -113,7 +113,7 @@ static int test_mmx_guest_memory_and_lanes(void)
     return 0;
 }
 
-static int test_xmm_lane_helpers(void)
+static __attribute__((used)) int test_xmm_lane_helpers(void)
 {
     RecompXmm a = XMM_ZERO(), b = XMM_ZERO(), r;
     a.u[0] = 0x10; a.u[1] = 0x20; a.u[2] = 0x30; a.u[3] = 0x40;
