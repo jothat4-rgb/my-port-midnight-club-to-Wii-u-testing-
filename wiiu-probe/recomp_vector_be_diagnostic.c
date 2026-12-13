@@ -24,6 +24,7 @@ int main(void)
     RecompXmm xmm;
     RecompMmx mmx, mmx_out;
     int xmm_load_bad, mmx_word_bad, xmm_store_bad, mmx_store_bad;
+    int xmm_overlay_bad, mmx_overlay_bad;
 
 #if !defined(__BYTE_ORDER__) || __BYTE_ORDER__ != __ORDER_BIG_ENDIAN__
 #error "This diagnostic must be compiled for a big-endian target"
