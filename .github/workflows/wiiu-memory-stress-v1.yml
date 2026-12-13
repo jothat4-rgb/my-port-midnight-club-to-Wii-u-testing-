@@ -1,0 +1,41 @@
+name: Wii U Memory Stress Test 1
+on:
+  push:
+    branches: [main]
+    paths:
+      - "wiiu-memory-stress-v1/**"
+      - ".github/workflows/wiiu-memory-stress-v1.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    name: Build isolated Wii U memory stress test
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Verify source
+        run: |
+          test -s wiiu-memory-stress-v1/source/main.c
+          grep -q 'MEMAllocFromDefaultHeapEx' wiiu-memory-stress-v1/source/main.c
+          grep -q 'MEMFreeToDefaultHeap' wiiu-memory-stress-v1/source/main.c
+          grep -q 'MAX_LADDER_BYTES' wiiu-memory-stress-v1/source/main.c
+          grep -q 'MSG_DONTWAIT' wiiu-memory-stress-v1/source/main.c
+      - name: Build with devkitPro Wii U toolchain
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work/wiiu-memory-stress-v1 devkitpro/devkitppc:latest make
+      - name: Verify RPX and WUHB
+        run: |
+          test -s wiiu-memory-stress-v1/wiiu_memory_stress_v1.rpx
+          test -s wiiu-memory-stress-v1/wiiu_memory_stress_v1.wuhb
+          file wiiu-memory-stress-v1/wiiu_memory_stress_v1.rpx
+          ls -lh wiiu-memory-stress-v1/wiiu_memory_stress_v1.rpx wiiu-memory-stress-v1/wiiu_memory_stress_v1.wuhb
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: wiiu-memory-stress-v1
+          path: |
+            wiiu-memory-stress-v1/wiiu_memory_stress_v1.rpx
+            wiiu-memory-stress-v1/wiiu_memory_stress_v1.wuhb
+          if-no-files-found: error
