@@ -56,11 +56,21 @@ int main(void)
     mmx_store_bad = !(guest_bytes[48] == 0x34 &&
                       guest_bytes[49] == 0x12);
 
-    printf("Current PPC vector-helper endian diagnostics: "
-           "XMM load=%d, MMX word load=%d, XMM store=%d, MMX store=%d\n",
-           xmm_load_bad, mmx_word_bad, xmm_store_bad, mmx_store_bad);
+    /* The unions also overlay different lane widths. On BE, lane zero in
+       u[0]/uw[0] occupies the high half of q[0]/q, not its low half. */
+    xmm = XMM_SCALAR_BITS(UINT32_C(0x11223344));
+    xmm_overlay_bad = (xmm.q[0] != UINT64_C(0x0000000011223344));
+    mmx = MMX_FROM32(UINT32_C(0x11223344));
+    mmx_overlay_bad = (mmx.q != UINT64_C(0x0000000011223344));
 
-    if (xmm_load_bad && mmx_word_bad && xmm_store_bad && mmx_store_bad) {
+    printf("Current PPC vector-helper endian diagnostics: "
+           "XMM load=%d, MMX word load=%d, XMM store=%d, MMX store=%d, "
+           "XMM lane overlay=%d, MMX lane overlay=%d\\n",
+           xmm_load_bad, mmx_word_bad, xmm_store_bad, mmx_store_bad,
+           xmm_overlay_bad, mmx_overlay_bad);
+
+    if (xmm_load_bad && mmx_word_bad && xmm_store_bad && mmx_store_bad &&
+        xmm_overlay_bad && mmx_overlay_bad) {
         puts("CONFIRMED: current XMM/MMX memory helpers do not preserve Xbox LE bytes on BE PPC.");
         return 0;
     }
