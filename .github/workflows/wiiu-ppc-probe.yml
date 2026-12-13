@@ -109,6 +109,10 @@ jobs:
         run: |
           python3 wiiu-probe/mmio_rewrite_probe.py
 
+      - name: Audit REP string accessor paths
+        run: |
+          python3 wiiu-probe/rep_string_path_audit.py
+
       - name: Generate and compile actual lifter-produced C
         run: |
           python3 -m pip install --user capstone
