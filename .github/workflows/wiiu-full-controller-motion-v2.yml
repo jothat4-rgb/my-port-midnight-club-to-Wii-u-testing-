@@ -1,0 +1,42 @@
+name: Wii U Full Controller Motion Test 2
+on:
+  push:
+    branches: [main]
+    paths:
+      - "wiiu-full-controller-motion-v2/**"
+      - "tools/termux/wiiu-full-controller-receiver-v2.py"
+      - ".github/workflows/wiiu-full-controller-motion-v2.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    name: Build full Wii U GamePad motion test v2
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify source and plain-text protocol
+        run: |
+          test -s wiiu-full-controller-motion-v2/source/main.c
+          grep -q 'sendto(' wiiu-full-controller-motion-v2/source/main.c
+          grep -q 'WIIU2' wiiu-full-controller-motion-v2/source/main.c
+          grep -q 'accelerometer.acc' wiiu-full-controller-motion-v2/source/main.c
+          grep -q 'gyro.x' wiiu-full-controller-motion-v2/source/main.c
+          grep -q 'rightStick' wiiu-full-controller-motion-v2/source/main.c
+          grep -q 'tpFiltered2' wiiu-full-controller-motion-v2/source/main.c
+          ! grep -q 'snprintf.*run_id' wiiu-full-controller-motion-v2/source/main.c
+      - name: Build with devkitPro Wii U toolchain
+        run: docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work/wiiu-full-controller-motion-v2 devkitpro/devkitppc:latest make
+      - name: Verify RPX and WUHB
+        run: |
+          test -s wiiu-full-controller-motion-v2/wiiu_full_controller_motion_v2.rpx
+          test -s wiiu-full-controller-motion-v2/wiiu_full_controller_motion_v2.wuhb
+          file wiiu-full-controller-motion-v2/wiiu_full_controller_motion_v2.rpx
+          ls -lh wiiu-full-controller-motion-v2/wiiu_full_controller_motion_v2.rpx wiiu-full-controller-motion-v2/wiiu_full_controller_motion_v2.wuhb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wiiu-full-controller-motion-v2
+          path: |
+            wiiu-full-controller-motion-v2/wiiu_full_controller_motion_v2.rpx
+            wiiu-full-controller-motion-v2/wiiu_full_controller_motion_v2.wuhb
+          if-no-files-found: error
