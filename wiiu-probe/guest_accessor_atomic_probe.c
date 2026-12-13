@@ -185,6 +185,7 @@ static void *atomic_increment_worker(void *opaque)
     return NULL;
 }
 
+#if defined(RECOMP_ATOMIC_STRICT_ALL_MEM)
 typedef struct PollState {
     uint32_t address;
     atomic_int done;
@@ -212,6 +213,7 @@ static void *atomic_writer_worker(void *opaque)
     atomic_store_explicit(&s->done, 1, memory_order_release);
     return NULL;
 }
+#endif
 
 int main(void)
 {
