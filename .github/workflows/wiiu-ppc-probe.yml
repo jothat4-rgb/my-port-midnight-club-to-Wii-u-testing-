@@ -62,6 +62,34 @@ jobs:
             -o recomp_vector_runtime_probe_host
           ./recomp_vector_runtime_probe_host
 
+      - name: Run existing lifter memory and vector tests
+        run: |
+          python3 -m pip install --user capstone
+          cd xboxrecomp
+          python3 -m unittest \
+            tools.recomp.test_lifter_atomics \
+            tools.recomp.test_lifter_sse \
+            tools.recomp.test_lifter_xlat \
+            tools.recomp.test_lifter_bit_string \
+            tools.recomp.test_mmio_rewrite
+
+      - name: Generate and compile actual lifter-produced C
+        run: |
+          python3 -m pip install --user capstone
+          python3 wiiu-probe/generate_lifter_fixture.py \
+            build/lifter-fixture/generated_lifter_fixture.c
+          cc -std=c11 -O2 -Wall -Wextra -Werror \
+            -Ixboxrecomp/templates/runtime \
+            -c build/lifter-fixture/generated_lifter_fixture.c \
+            -o build/lifter-fixture/generated_lifter_fixture_host.o
+
+      - name: Upload actual lifter-generated C fixture
+        uses: actions/upload-artifact@v4
+        with:
+          name: wiiu-lifter-generated-c-fixture
+          path: build/lifter-fixture/generated_lifter_fixture.c
+          if-no-files-found: error
+
   compile-probe:
     runs-on: ubuntu-latest
     container:
@@ -69,6 +97,22 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+
+      - name: Download actual lifter-generated C fixture
+        uses: actions/download-artifact@v4
+        with:
+          name: wiiu-lifter-generated-c-fixture
+          path: build/wiiu-probe/generated
+
+      - name: Compile actual lifter-generated C for PowerPC
+        run: |
+          export PATH="$DEVKITPPC/bin:$PATH"
+          powerpc-eabi-gcc -std=c11 -mcpu=750 -mhard-float -O2 \
+            -ffreestanding -fno-builtin -Wall -Wextra -Werror \
+            -Ixboxrecomp/templates/runtime \
+            -c build/wiiu-probe/generated/generated_lifter_fixture.c \
+            -o build/wiiu-probe/generated_lifter_fixture.o
+          powerpc-eabi-objdump -dr build/wiiu-probe/generated_lifter_fixture.o
 
       - name: Show Wii U PowerPC compiler
         run: |
