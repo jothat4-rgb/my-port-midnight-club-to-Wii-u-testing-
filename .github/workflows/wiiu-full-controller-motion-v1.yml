@@ -1,0 +1,41 @@
+name: Wii U Full Controller Motion Test 1
+on:
+  push:
+    branches: [main]
+    paths:
+      - "wiiu-full-controller-motion-v1/**"
+      - "tools/termux/wiiu-full-controller-receiver.py"
+      - ".github/workflows/wiiu-full-controller-motion-v1.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    name: Build full Wii U GamePad motion test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify source
+        run: |
+          test -s wiiu-full-controller-motion-v1/source/main.c
+          test -s wiiu-full-controller-motion-v1/Makefile
+          grep -q 'VPADSetButtonProcMode' wiiu-full-controller-motion-v1/source/main.c
+          grep -q 'accelerometer.acc' wiiu-full-controller-motion-v1/source/main.c
+          grep -q 'gyro.x' wiiu-full-controller-motion-v1/source/main.c
+          grep -q 'rightStick' wiiu-full-controller-motion-v1/source/main.c
+          grep -q 'touch_f2' wiiu-full-controller-motion-v1/source/main.c
+      - name: Build with devkitPro Wii U toolchain
+        run: docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work/wiiu-full-controller-motion-v1 devkitpro/devkitppc:latest make
+      - name: Verify RPX and WUHB
+        run: |
+          test -s wiiu-full-controller-motion-v1/wiiu_full_controller_motion_v1.rpx
+          test -s wiiu-full-controller-motion-v1/wiiu_full_controller_motion_v1.wuhb
+          file wiiu-full-controller-motion-v1/wiiu_full_controller_motion_v1.rpx
+          ls -lh wiiu-full-controller-motion-v1/wiiu_full_controller_motion_v1.rpx wiiu-full-controller-motion-v1/wiiu_full_controller_motion_v1.wuhb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wiiu-full-controller-motion-v1
+          path: |
+            wiiu-full-controller-motion-v1/wiiu_full_controller_motion_v1.rpx
+            wiiu-full-controller-motion-v1/wiiu_full_controller_motion_v1.wuhb
+          if-no-files-found: error
