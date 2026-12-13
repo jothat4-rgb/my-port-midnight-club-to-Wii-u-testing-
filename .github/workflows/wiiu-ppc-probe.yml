@@ -10,6 +10,19 @@ on:
       - ".github/workflows/wiiu-ppc-probe.yml"
 
 jobs:
+  host-memory-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Run little-endian guest-memory tests
+        run: |
+          cc -std=c11 -O2 -Wall -Wextra -Werror \
+            -Iwiiu-probe \
+            wiiu-probe/guest_memory_le_test.c \
+            -o guest_memory_le_test
+          ./guest_memory_le_test
+
   compile-probe:
     runs-on: ubuntu-latest
     container:
@@ -28,30 +41,27 @@ jobs:
         run: |
           export PATH="$DEVKITPPC/bin:$PATH"
           mkdir -p build/wiiu-probe
-          powerpc-eabi-gcc \
-            -std=c11 \
-            -mcpu=750 \
-            -mhard-float \
-            -O2 \
-            -ffreestanding \
-            -fno-builtin \
-            -Wall -Wextra -Werror \
+          powerpc-eabi-gcc -std=c11 -mcpu=750 -mhard-float -O2 \
+            -ffreestanding -fno-builtin -Wall -Wextra -Werror \
             -c wiiu-probe/abi_probe.c \
             -o build/wiiu-probe/abi_probe.o
 
       - name: Compile real recompiler runtime template probe
         run: |
           export PATH="$DEVKITPPC/bin:$PATH"
-          powerpc-eabi-gcc \
-            -std=c11 \
-            -mcpu=750 \
-            -mhard-float \
-            -O2 \
-            -ffreestanding \
-            -fno-builtin \
-            -Wall -Wextra -Werror \
+          powerpc-eabi-gcc -std=c11 -mcpu=750 -mhard-float -O2 \
+            -ffreestanding -fno-builtin -Wall -Wextra -Werror \
             -c wiiu-probe/recomp_template_probe.c \
             -o build/wiiu-probe/recomp_template_probe.o
+
+      - name: Compile little-endian guest-memory accessors for PowerPC
+        run: |
+          export PATH="$DEVKITPPC/bin:$PATH"
+          powerpc-eabi-gcc -std=c11 -mcpu=750 -mhard-float -O2 \
+            -ffreestanding -fno-builtin -Wall -Wextra -Werror \
+            -Iwiiu-probe \
+            -c wiiu-probe/guest_memory_le_test.c \
+            -o build/wiiu-probe/guest_memory_le_test.o
 
       - name: Verify PowerPC object formats
         run: |
