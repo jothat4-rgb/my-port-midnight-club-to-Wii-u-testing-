@@ -4,7 +4,7 @@ on:
     branches: [main]
     paths:
       - "wiiu-full-controller-motion-v3-fast/**"
-      - "tools/termux/wiiu-full-controller-receiver-v2.py"
+      - "tools/termux/wiiu-full-controller-receiver-v3-fast.py"
       - ".github/workflows/wiiu-full-controller-motion-v3-fast.yml"
   workflow_dispatch:
 permissions:
@@ -29,14 +29,14 @@ jobs:
         run: docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work/wiiu-full-controller-motion-v3-fast devkitpro/devkitppc:latest make
       - name: Verify RPX and WUHB
         run: |
-          test -s wiiu-full-controller-motion-v3-fast/wiiu_full_controller_motion_v2.rpx
-          test -s wiiu-full-controller-motion-v3-fast/wiiu_full_controller_motion_v2.wuhb
-          file wiiu-full-controller-motion-v3-fast/wiiu_full_controller_motion_v2.rpx
-          ls -lh wiiu-full-controller-motion-v3-fast/wiiu_full_controller_motion_v2.rpx wiiu-full-controller-motion-v3-fast/wiiu_full_controller_motion_v2.wuhb
+          test -s wiiu-full-controller-motion-v3-fast/wiiu_full_controller_motion_v3_fast.rpx
+          test -s wiiu-full-controller-motion-v3-fast/wiiu_full_controller_motion_v3_fast.wuhb
+          file wiiu-full-controller-motion-v3-fast/wiiu_full_controller_motion_v3_fast.rpx
+          ls -lh wiiu-full-controller-motion-v3-fast/wiiu_full_controller_motion_v3_fast.rpx wiiu-full-controller-motion-v3-fast/wiiu_full_controller_motion_v3_fast.wuhb
       - uses: actions/upload-artifact@v4
         with:
           name: wiiu-full-controller-motion-v3-fast
           path: |
-            wiiu-full-controller-motion-v3-fast/wiiu_full_controller_motion_v2.rpx
-            wiiu-full-controller-motion-v3-fast/wiiu_full_controller_motion_v2.wuhb
+            wiiu-full-controller-motion-v3-fast/wiiu_full_controller_motion_v3_fast.rpx
+            wiiu-full-controller-motion-v3-fast/wiiu_full_controller_motion_v3_fast.wuhb
           if-no-files-found: error
