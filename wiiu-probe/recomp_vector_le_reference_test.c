@@ -1,0 +1,216 @@
+/*
+ * Portable reference for byte-backed XMM/MMX registers.
+ * This is a test-only candidate representation, not production code.
+ * Every lane is addressed in Xbox/x86 little-endian byte order.
+ */
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include "xbox_guest_memory_le.h"
+
+typedef struct RefMmx { uint8_t bytes[8]; } RefMmx;
+typedef struct RefXmm { uint8_t bytes[16]; } RefXmm;
+
+#define CHECK(c) do { if (!(c)) { \
+    fprintf(stderr, "FAIL %s:%d: %s\\n", __FILE__, __LINE__, #c); \
+    return 1; \
+} } while (0)
+
+static uint8_t mmx_u8(const RefMmx *v, unsigned i)
+{
+    return xbox_le_read8(v->bytes + i);
+}
+static uint16_t mmx_u16(const RefMmx *v, unsigned i)
+{
+    return xbox_le_read16(v->bytes + i * 2u);
+}
+static uint32_t mmx_u32(const RefMmx *v, unsigned i)
+{
+    return xbox_le_read32(v->bytes + i * 4u);
+}
+static uint64_t mmx_u64(const RefMmx *v)
+{
+    return xbox_le_read64(v->bytes);
+}
+static void mmx_set_u8(RefMmx *v, unsigned i, uint8_t x)
+{
+    xbox_le_write8(v->bytes + i, x);
+}
+static void mmx_set_u16(RefMmx *v, unsigned i, uint16_t x)
+{
+    xbox_le_write16(v->bytes + i * 2u, x);
+}
+static void mmx_set_u32(RefMmx *v, unsigned i, uint32_t x)
+{
+    xbox_le_write32(v->bytes + i * 4u, x);
+}
+static void mmx_set_u64(RefMmx *v, uint64_t x)
+{
+    xbox_le_write64(v->bytes, x);
+}
+
+static RefMmx ref_mmx_paddw(RefMmx a, RefMmx b)
+{
+    RefMmx r;
+    for (unsigned i = 0; i < 4; ++i)
+        mmx_set_u16(&r, i, (uint16_t)(mmx_u16(&a, i) + mmx_u16(&b, i)));
+    return r;
+}
+static RefMmx ref_mmx_pshufw(RefMmx a, uint32_t imm)
+{
+    RefMmx r;
+    for (unsigned i = 0; i < 4; ++i)
+        mmx_set_u16(&r, i, mmx_u16(&a, (imm >> (2u * i)) & 3u));
+    return r;
+}
+static RefMmx ref_mmx_punpcklwd(RefMmx a, RefMmx b)
+{
+    RefMmx r;
+    for (unsigned i = 0; i < 2; ++i) {
+        mmx_set_u16(&r, i * 2u, mmx_u16(&a, i));
+        mmx_set_u16(&r, i * 2u + 1u, mmx_u16(&b, i));
+    }
+    return r;
+}
+static RefMmx ref_mmx_pmaddwd(RefMmx a, RefMmx b)
+{
+    RefMmx r;
+    for (unsigned i = 0; i < 2; ++i) {
+        int32_t x0 = (int16_t)mmx_u16(&a, i * 2u);
+        int32_t x1 = (int16_t)mmx_u16(&a, i * 2u + 1u);
+        int32_t y0 = (int16_t)mmx_u16(&b, i * 2u);
+        int32_t y1 = (int16_t)mmx_u16(&b, i * 2u + 1u);
+        mmx_set_u32(&r, i, (uint32_t)(x0 * y0 + x1 * y1));
+    }
+    return r;
+}
+static uint32_t ref_mmx_pmovmskb(RefMmx a)
+{
+    uint32_t mask = 0;
+    for (unsigned i = 0; i < 8; ++i)
+        if (mmx_u8(&a, i) & 0x80u) mask |= 1u << i;
+    return mask;
+}
+
+static uint32_t xmm_u32(const RefXmm *v, unsigned i)
+{
+    return xbox_le_read32(v->bytes + i * 4u);
+}
+static void xmm_set_u32(RefXmm *v, unsigned i, uint32_t x)
+{
+    xbox_le_write32(v->bytes + i * 4u, x);
+}
+static float xmm_f32(const RefXmm *v, unsigned i)
+{
+    return xbox_le_readf(v->bytes + i * 4u);
+}
+static void xmm_set_f32(RefXmm *v, unsigned i, float x)
+{
+    xbox_le_writef(v->bytes + i * 4u, x);
+}
+static uint64_t xmm_u64(const RefXmm *v, unsigned i)
+{
+    return xbox_le_read64(v->bytes + i * 8u);
+}
+static void xmm_set_u64(RefXmm *v, unsigned i, uint64_t x)
+{
+    xbox_le_write64(v->bytes + i * 8u, x);
+}
+static RefXmm ref_xmm_addps(RefXmm a, RefXmm b)
+{
+    RefXmm r;
+    for (unsigned i = 0; i < 4; ++i)
+        xmm_set_f32(&r, i, xmm_f32(&a, i) + xmm_f32(&b, i));
+    return r;
+}
+static RefXmm ref_xmm_shufps(RefXmm a, RefXmm b, uint32_t imm)
+{
+    RefXmm r;
+    xmm_set_u32(&r, 0, xmm_u32(&a, (imm >> 0) & 3u));
+    xmm_set_u32(&r, 1, xmm_u32(&a, (imm >> 2) & 3u));
+    xmm_set_u32(&r, 2, xmm_u32(&b, (imm >> 4) & 3u));
+    xmm_set_u32(&r, 3, xmm_u32(&b, (imm >> 6) & 3u));
+    return r;
+}
+static uint32_t ref_xmm_movemask(RefXmm a)
+{
+    uint32_t mask = 0;
+    for (unsigned i = 0; i < 4; ++i)
+        mask |= ((xmm_u32(&a, i) >> 31) & 1u) << i;
+    return mask;
+}
+
+int main(void)
+{
+    RefMmx a = {{0}}, b = {{0}}, r;
+    RefXmm x = {{0}}, y = {{0}}, z;
+
+    /* Raw byte order and all integer lane widths. */
+    for (unsigned i = 0; i < 8; ++i)
+        mmx_set_u8(&a, i, (uint8_t)(i + 1u));
+    CHECK(mmx_u16(&a, 0) == UINT16_C(0x0201));
+    CHECK(mmx_u32(&a, 0) == UINT32_C(0x04030201));
+    CHECK(mmx_u64(&a) == UINT64_C(0x0807060504030201));
+
+    for (unsigned i = 0; i < 4; ++i) {
+        mmx_set_u16(&a, i, (uint16_t)(100u + i * 100u));
+        mmx_set_u16(&b, i, (uint16_t)(10u + i * 10u));
+    }
+    r = ref_mmx_paddw(a, b);
+    CHECK(mmx_u16(&r, 0) == 110u);
+    CHECK(mmx_u16(&r, 1) == 220u);
+    CHECK(mmx_u16(&r, 2) == 330u);
+    CHECK(mmx_u16(&r, 3) == 440u);
+
+    r = ref_mmx_pshufw(a, UINT32_C(0x1B));
+    CHECK(mmx_u16(&r, 0) == mmx_u16(&a, 3));
+    CHECK(mmx_u16(&r, 1) == mmx_u16(&a, 2));
+    CHECK(mmx_u16(&r, 2) == mmx_u16(&a, 1));
+    CHECK(mmx_u16(&r, 3) == mmx_u16(&a, 0));
+
+    r = ref_mmx_punpcklwd(a, b);
+    CHECK(mmx_u16(&r, 0) == mmx_u16(&a, 0));
+    CHECK(mmx_u16(&r, 1) == mmx_u16(&b, 0));
+    CHECK(mmx_u16(&r, 2) == mmx_u16(&a, 1));
+    CHECK(mmx_u16(&r, 3) == mmx_u16(&b, 1));
+
+    for (unsigned i = 0; i < 8; ++i)
+        mmx_set_u8(&a, i, (uint8_t)((i & 1u) ? 0x7Fu : 0x80u));
+    CHECK(ref_mmx_pmovmskb(a) == UINT32_C(0x55));
+
+    mmx_set_u64(&a, UINT64_C(0x0123456789ABCDEF));
+    CHECK(mmx_u64(&a) == UINT64_C(0x0123456789ABCDEF));
+
+    /* XMM packed float lanes, shuffle, sign mask, and qword overlay. */
+    for (unsigned i = 0; i < 4; ++i) {
+        xmm_set_f32(&x, i, (float)(i + 1u));
+        xmm_set_f32(&y, i, 10.0f * (float)(i + 1u));
+    }
+    z = ref_xmm_addps(x, y);
+    CHECK(xmm_f32(&z, 0) == 11.0f && xmm_f32(&z, 3) == 44.0f);
+
+    for (unsigned i = 0; i < 4; ++i)
+        xmm_set_u32(&x, i, UINT32_C(0x100) + i);
+    for (unsigned i = 0; i < 4; ++i)
+        xmm_set_u32(&y, i, UINT32_C(0xA00) + i);
+    z = ref_xmm_shufps(x, y, UINT32_C(0x1B));
+    CHECK(xmm_u32(&z, 0) == xmm_u32(&x, 3));
+    CHECK(xmm_u32(&z, 1) == xmm_u32(&x, 2));
+    CHECK(xmm_u32(&z, 2) == xmm_u32(&y, 1));
+    CHECK(xmm_u32(&z, 3) == xmm_u32(&y, 0));
+
+    xmm_set_u32(&x, 0, UINT32_C(0x80000000));
+    xmm_set_u32(&x, 1, UINT32_C(0x00000000));
+    xmm_set_u32(&x, 2, UINT32_C(0xFFFFFFFF));
+    xmm_set_u32(&x, 3, UINT32_C(0x7FFFFFFF));
+    CHECK(ref_xmm_movemask(x) == 5u);
+
+    xmm_set_u64(&x, 0, UINT64_C(0x1122334455667788));
+    xmm_set_u64(&x, 1, UINT64_C(0x99AABBCCDDEEFF00));
+    CHECK(xmm_u32(&x, 0) == UINT32_C(0x55667788));
+    CHECK(xmm_u32(&x, 1) == UINT32_C(0x11223344));
+    CHECK(xmm_u64(&x, 0) == UINT64_C(0x1122334455667788));
+
+    puts("PASS: byte-backed XMM/MMX lane reference on this host");
+    return 0;
+}
