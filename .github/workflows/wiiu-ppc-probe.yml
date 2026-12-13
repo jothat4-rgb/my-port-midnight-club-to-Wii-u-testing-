@@ -62,6 +62,25 @@ jobs:
             -o recomp_vector_runtime_probe_host
           ./recomp_vector_runtime_probe_host
 
+      - name: Execute little-endian and vector diagnostics on big-endian PowerPC
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-powerpc-linux-gnu qemu-user
+          mkdir -p build/ppc-emulation
+
+          powerpc-linux-gnu-gcc -std=c11 -O2 -mcpu=750 -mhard-float \
+            -static -Wall -Wextra -Werror -Iwiiu-probe \
+            wiiu-probe/guest_memory_le_test.c -lm \
+            -o build/ppc-emulation/guest_memory_le_test_ppc
+          qemu-ppc build/ppc-emulation/guest_memory_le_test_ppc
+
+          powerpc-linux-gnu-gcc -std=c11 -O2 -mcpu=750 -mhard-float \
+            -static -Wall -Wextra -Werror -DRECOMP_GENERATED_CODE=1 \
+            -Ixboxrecomp/templates/runtime \
+            wiiu-probe/recomp_vector_be_diagnostic.c -lm \
+            -o build/ppc-emulation/recomp_vector_be_diagnostic_ppc
+          qemu-ppc build/ppc-emulation/recomp_vector_be_diagnostic_ppc
+
       - name: Run existing lifter memory and vector tests
         run: |
           python3 -m pip install --user capstone
