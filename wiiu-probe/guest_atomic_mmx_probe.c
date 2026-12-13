@@ -115,6 +115,28 @@ static void probe_mmx_paddw(ProbeMmx *dst, const ProbeMmx *a,
                                      probe_mmx_get_u16(b, i)));
 }
 
+
+/* Exported wrappers keep the test primitives visible in the PPC object and
+ * make it possible to inspect the generated reservation-loop instructions. */
+__attribute__((used, noinline))
+uint32_t probe_export_atomic_add32(volatile void *p, uint32_t v)
+{
+    return probe_atomic_add32(p, v);
+}
+
+__attribute__((used, noinline))
+uint32_t probe_export_atomic_cas32(volatile void *p, uint32_t cmp, uint32_t v)
+{
+    return probe_atomic_cas32(p, cmp, v);
+}
+
+__attribute__((used, noinline))
+void probe_export_mmx_paddw(ProbeMmx *d, const ProbeMmx *a,
+                            const ProbeMmx *b)
+{
+    probe_mmx_paddw(d, a, b);
+}
+
 #ifndef PROBE_COMPILE_ONLY
 #include <stdio.h>
 #include <stdlib.h>
