@@ -63,6 +63,19 @@ jobs:
             -c wiiu-probe/guest_memory_le_test.c \
             -o build/wiiu-probe/guest_memory_le_test.o
 
+      - name: Probe packed little-endian scalar lvalues
+        run: |
+          export PATH="$DEVKITPPC/bin:$PATH"
+          powerpc-eabi-gcc -std=c11 -mcpu=750 -mhard-float -O2 \
+            -ffreestanding -fno-builtin -Wall -Wextra -Werror \
+            -c wiiu-probe/guest_memory_scalar_order_probe.c \
+            -o build/wiiu-probe/guest_memory_scalar_order_probe.o
+          powerpc-eabi-gcc -std=c11 -mcpu=750 -mhard-float -O2 \
+            -ffreestanding -fno-builtin -Wall -Wextra -Werror \
+            -S wiiu-probe/guest_memory_scalar_order_probe.c \
+            -o build/wiiu-probe/guest_memory_scalar_order_probe.s
+          powerpc-eabi-objdump -dr build/wiiu-probe/guest_memory_scalar_order_probe.o
+
       - name: Verify PowerPC object formats
         run: |
           export PATH="$DEVKITPPC/bin:$PATH"
@@ -77,5 +90,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: wiiu-powerpc-feasibility-probe
-          path: build/wiiu-probe/*.o
+          path: build/wiiu-probe/*
           if-no-files-found: error
