@@ -82,8 +82,11 @@ def labels_in(lines):
 
 
 def branch_target(operands):
-    match = re.match(r"^\s*(\.L[A-Za-z0-9_.$]+)\b", operands)
-    return match.group(1) if match else None
+    # PPC conditional branches may include a condition-register operand
+    # before the label, e.g. "beq+ 0,.L2". The target is the final
+    # local-label operand.
+    matches = re.findall(r"(?<![A-Za-z0-9_])\.L[A-Za-z0-9_.$]+", operands)
+    return matches[-1] if matches else None
 
 
 def find_backward_branches(lines):
