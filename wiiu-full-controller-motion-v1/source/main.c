@@ -1,5 +1,6 @@
 #include <coreinit/debug.h>
 #include <coreinit/time.h>
+#include <coreinit/thread.h>
 #include <vpad/input.h>
 #include <whb/proc.h>
 #include <whb/log.h>
