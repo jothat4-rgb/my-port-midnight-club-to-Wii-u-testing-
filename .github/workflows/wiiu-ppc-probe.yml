@@ -1,0 +1,49 @@
+name: Wii U PowerPC feasibility probe
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - wiiu-ppc-feasibility
+    paths:
+      - "wiiu-probe/**"
+      - ".github/workflows/wiiu-ppc-probe.yml"
+
+jobs:
+  compile-probe:
+    runs-on: ubuntu-latest
+    container:
+      image: devkitpro/devkitppc:20261102
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Show Wii U PowerPC compiler
+        run: powerpc-eabi-gcc --version
+
+      - name: Compile representative guest-code probe
+        run: |
+          mkdir -p build/wiiu-probe
+          powerpc-eabi-gcc \
+            -std=c11 \
+            -mcpu=750 \
+            -mhard-float \
+            -O2 \
+            -ffreestanding \
+            -fno-builtin \
+            -Wall -Wextra -Werror \
+            -c wiiu-probe/abi_probe.c \
+            -o build/wiiu-probe/abi_probe.o
+
+      - name: Verify PowerPC object format
+        run: |
+          powerpc-eabi-readelf -h build/wiiu-probe/abi_probe.o
+          powerpc-eabi-objdump -f build/wiiu-probe/abi_probe.o
+          powerpc-eabi-nm build/wiiu-probe/abi_probe.o
+
+      - name: Save compiled object
+        uses: actions/upload-artifact@v4
+        with:
+          name: wiiu-powerpc-feasibility-probe
+          path: build/wiiu-probe/abi_probe.o
+          if-no-files-found: error
