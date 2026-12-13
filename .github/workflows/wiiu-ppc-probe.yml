@@ -105,6 +105,10 @@ jobs:
             tools.recomp.test_lifter_bit_string \
             tools.recomp.test_mmio_rewrite
 
+      - name: Run focused MMIO routing diagnostics
+        run: |
+          python3 wiiu-probe/mmio_rewrite_probe.py
+
       - name: Generate and compile actual lifter-produced C
         run: |
           python3 -m pip install --user capstone
