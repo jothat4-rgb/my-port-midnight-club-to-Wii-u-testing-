@@ -39,16 +39,33 @@ jobs:
             -c wiiu-probe/abi_probe.c \
             -o build/wiiu-probe/abi_probe.o
 
-      - name: Verify PowerPC object format
+      - name: Compile real recompiler runtime template probe
         run: |
           export PATH="$DEVKITPPC/bin:$PATH"
-          powerpc-eabi-readelf -h build/wiiu-probe/abi_probe.o
-          powerpc-eabi-objdump -f build/wiiu-probe/abi_probe.o
-          powerpc-eabi-nm build/wiiu-probe/abi_probe.o
+          powerpc-eabi-gcc \
+            -std=c11 \
+            -mcpu=750 \
+            -mhard-float \
+            -O2 \
+            -ffreestanding \
+            -fno-builtin \
+            -Wall -Wextra -Werror \
+            -c wiiu-probe/recomp_template_probe.c \
+            -o build/wiiu-probe/recomp_template_probe.o
 
-      - name: Save compiled object
+      - name: Verify PowerPC object formats
+        run: |
+          export PATH="$DEVKITPPC/bin:$PATH"
+          for object in build/wiiu-probe/*.o; do
+            echo "===== $object ====="
+            powerpc-eabi-readelf -h "$object"
+            powerpc-eabi-objdump -f "$object"
+            powerpc-eabi-nm "$object"
+          done
+
+      - name: Save compiled objects
         uses: actions/upload-artifact@v4
         with:
           name: wiiu-powerpc-feasibility-probe
-          path: build/wiiu-probe/abi_probe.o
+          path: build/wiiu-probe/*.o
           if-no-files-found: error
