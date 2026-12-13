@@ -1,0 +1,43 @@
+name: Wii U Full Button and Axis Identification Test V4
+on:
+  push:
+    branches: [main]
+    paths:
+      - "wiiu-full-controller-identification-v4/**"
+      - "tools/termux/wiiu-full-controller-identification-receiver-v4.py"
+      - ".github/workflows/wiiu-full-controller-identification-v4.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    name: Build Wii U full button and axis identification V4
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify source and V4 protocol
+        run: |
+          test -s wiiu-full-controller-identification-v4/source/main.c
+          grep -q 'sendto(' wiiu-full-controller-identification-v4/source/main.c
+          grep -q 'WIIU4' wiiu-full-controller-identification-v4/source/main.c
+          grep -q 'VPADRead' wiiu-full-controller-identification-v4/source/main.c
+          grep -q 'WHBProcIsRunning' wiiu-full-controller-identification-v4/source/main.c
+          grep -q 'HOME EXIT IS ENABLED' wiiu-full-controller-identification-v4/source/main.c
+          grep -q 'accel_x' wiiu-full-controller-identification-v4/source/main.c
+          grep -q 'gyro_x' wiiu-full-controller-identification-v4/source/main.c
+          grep -q 'UNKNOWN_BIT_' tools/termux/wiiu-full-controller-identification-receiver-v4.py
+      - name: Build with devkitPro Wii U toolchain
+        run: docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work/wiiu-full-controller-identification-v4 devkitpro/devkitppc:latest make
+      - name: Verify RPX and WUHB
+        run: |
+          test -s wiiu-full-controller-identification-v4/wiiu_full_controller_identification_v4.rpx
+          test -s wiiu-full-controller-identification-v4/wiiu_full_controller_identification_v4.wuhb
+          file wiiu-full-controller-identification-v4/wiiu_full_controller_identification_v4.rpx
+          ls -lh wiiu-full-controller-identification-v4/wiiu_full_controller_identification_v4.rpx wiiu-full-controller-identification-v4/wiiu_full_controller_identification_v4.wuhb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wiiu-full-controller-identification-v4
+          path: |
+            wiiu-full-controller-identification-v4/wiiu_full_controller_identification_v4.rpx
+            wiiu-full-controller-identification-v4/wiiu_full_controller_identification_v4.wuhb
+          if-no-files-found: error
