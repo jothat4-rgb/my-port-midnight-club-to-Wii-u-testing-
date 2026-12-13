@@ -52,7 +52,7 @@ def generate():
         "MMX_MEM(ebx)", "MMX_STORE(eax + 8", "MMX_PADDW", "MEM8",
         "RECOMP_ATOMIC_ADD32",
     ]
-    joined = "\\n".join(statements)
+    joined = "\n".join(statements)
     for token in expected:
         if token not in joined:
             raise SystemExit("lifter fixture missing expected token: " + token)
@@ -75,7 +75,7 @@ RECOMP_TLS RecompMmx g_mm4, g_mm5, g_mm6, g_mm7;
 
 void probe_real_lifter_generated_c(void)
 {
-""" + "\\n".join("    " + line for line in statements) + """
+""" + "\n".join("    " + line for line in statements) + """
 }
 """
 
