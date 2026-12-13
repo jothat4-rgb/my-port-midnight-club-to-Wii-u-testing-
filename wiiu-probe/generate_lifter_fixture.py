@@ -36,6 +36,12 @@ def generate():
          [mem("eax", 8, 8), reg("mm1")]),
         ("paddw", "mm0, mm1", [reg("mm0"), reg("mm1")]),
         ("xlatb", "", []),
+        ("rep movsb", "", []),
+        ("rep movsw", "", []),
+        ("rep movsd", "", []),
+        ("rep stosb", "", []),
+        ("rep stosw", "", []),
+        ("rep stosd", "", []),
     ]
     for index, (mnemonic, op_str, operands) in enumerate(cases):
         statements.extend(lift_one(mnemonic, op_str, operands,
@@ -50,7 +56,10 @@ def generate():
     expected = [
         "MEM32(ecx)", "MEM32(edx)", "XMM_MEM(esi)", "XMM_STORE(edi",
         "MMX_MEM(ebx)", "MMX_STORE(eax + 8", "MMX_PADDW", "MEM8",
-        "RECOMP_ATOMIC_ADD32",
+        "RECOMP_ATOMIC_ADD32", "memcpy(_d, _s, _n)",
+        "memset((void*)XBOX_PTR(edi)", "MEM16(edi + _i*_st)",
+        "MEM32(edi + _i*_st)", "/* rep movsw */", "/* rep movsd */",
+        "/* rep stosw */", "/* rep stosd */",
     ]
     joined = "\n".join(statements)
     for token in expected:
