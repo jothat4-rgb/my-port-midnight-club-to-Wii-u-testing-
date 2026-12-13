@@ -1,0 +1,1 @@
+Wii U Full Controller Motion Test v2 bundled content. The phone receiver saves the actual report in Android Download.\n
