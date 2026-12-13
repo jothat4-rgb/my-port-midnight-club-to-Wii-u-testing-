@@ -1,0 +1,51 @@
+name: Wii U Compatibility Suite 1
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "wiiu-compatibility-suite-v1/**"
+      - ".github/workflows/wiiu-compatibility-suite-v1.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build combined Wii U compatibility suite
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify source and content
+        run: |
+          test -s wiiu-compatibility-suite-v1/source/main.c
+          test -s wiiu-compatibility-suite-v1/Makefile
+          test -s wiiu-compatibility-suite-v1/content/PORT_SUITE.txt
+          grep -q 'VPADRead' wiiu-compatibility-suite-v1/source/main.c
+          grep -q 'AXInit' wiiu-compatibility-suite-v1/source/main.c
+          grep -q 'OSCreateThread' wiiu-compatibility-suite-v1/source/main.c
+          grep -q 'FS_MOUNT_SOURCE_SD' wiiu-compatibility-suite-v1/source/main.c
+          grep -q 'MSG_DONTWAIT' wiiu-compatibility-suite-v1/source/main.c
+
+      - name: Build with devkitPro Wii U toolchain
+        run: |
+          docker run --rm             -v "$GITHUB_WORKSPACE:/work"             -w /work/wiiu-compatibility-suite-v1             devkitpro/devkitppc:latest             make
+
+      - name: Verify RPX and WUHB
+        run: |
+          test -s wiiu-compatibility-suite-v1/wiiu_compatibility_suite_v1.rpx
+          test -s wiiu-compatibility-suite-v1/wiiu_compatibility_suite_v1.wuhb
+          file wiiu-compatibility-suite-v1/wiiu_compatibility_suite_v1.rpx
+          ls -lh wiiu-compatibility-suite-v1/wiiu_compatibility_suite_v1.rpx wiiu-compatibility-suite-v1/wiiu_compatibility_suite_v1.wuhb
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: wiiu-compatibility-suite-v1
+          path: |
+            wiiu-compatibility-suite-v1/wiiu_compatibility_suite_v1.rpx
+            wiiu-compatibility-suite-v1/wiiu_compatibility_suite_v1.wuhb
+          if-no-files-found: error
