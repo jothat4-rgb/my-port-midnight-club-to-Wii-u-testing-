@@ -140,6 +140,61 @@ static uint32_t ref_xmm_movemask(RefXmm a)
     return mask;
 }
 
+
+static RefMmx ref_mmx_punpcklbw(RefMmx a, RefMmx b)
+{
+    RefMmx r;
+    for (unsigned i = 0; i < 4; ++i) {
+        mmx_set_u8(&r, i * 2u, mmx_u8(&a, i));
+        mmx_set_u8(&r, i * 2u + 1u, mmx_u8(&b, i));
+    }
+    return r;
+}
+static RefMmx ref_mmx_punpckldq(RefMmx a, RefMmx b)
+{
+    RefMmx r;
+    mmx_set_u32(&r, 0, mmx_u32(&a, 0));
+    mmx_set_u32(&r, 1, mmx_u32(&b, 0));
+    return r;
+}
+static RefMmx ref_mmx_psadbw(RefMmx a, RefMmx b)
+{
+    RefMmx r = {{0}};
+    uint32_t sum = 0;
+    for (unsigned i = 0; i < 8; ++i) {
+        int d = (int)mmx_u8(&a, i) - (int)mmx_u8(&b, i);
+        sum += (uint32_t)(d < 0 ? -d : d);
+    }
+    mmx_set_u16(&r, 0, (uint16_t)sum);
+    return r;
+}
+static RefMmx ref_mmx_psllq(RefMmx a, uint32_t count)
+{
+    RefMmx r;
+    uint64_t v = mmx_u64(&a);
+    mmx_set_u64(&r, count >= 64u ? 0u : v << count);
+    return r;
+}
+static RefMmx ref_mmx_packuswb(RefMmx a, RefMmx b)
+{
+    RefMmx r;
+    for (unsigned i = 0; i < 4; ++i) {
+        int32_t av = (int16_t)mmx_u16(&a, i);
+        int32_t bv = (int16_t)mmx_u16(&b, i);
+        mmx_set_u8(&r, i, (uint8_t)(av < 0 ? 0 : av > 255 ? 255 : av));
+        mmx_set_u8(&r, i + 4u, (uint8_t)(bv < 0 ? 0 : bv > 255 ? 255 : bv));
+    }
+    return r;
+}
+static double xmm_f64(const RefXmm *v, unsigned i)
+{
+    return xbox_le_readd(v->bytes + i * 8u);
+}
+static void xmm_set_f64(RefXmm *v, unsigned i, double x)
+{
+    xbox_le_writed(v->bytes + i * 8u, x);
+}
+
 int main(void)
 {
     RefMmx a = {{0}}, b = {{0}}, r;
@@ -218,6 +273,56 @@ int main(void)
     CHECK(xmm_u32(&x, 0) == UINT32_C(0x55667788));
     CHECK(xmm_u32(&x, 1) == UINT32_C(0x11223344));
     CHECK(xmm_u64(&x, 0) == UINT64_C(0x1122334455667788));
+
+
+    /* Additional MMX unpack, absolute-difference, shift and saturating pack. */
+    for (unsigned i = 0; i < 8; ++i) {
+        mmx_set_u8(&a, i, (uint8_t)(i + 1u));
+        mmx_set_u8(&b, i, (uint8_t)(20u + i));
+    }
+    r = ref_mmx_punpcklbw(a, b);
+    CHECK(mmx_u8(&r, 0) == 1u && mmx_u8(&r, 1) == 20u);
+    CHECK(mmx_u8(&r, 6) == 4u && mmx_u8(&r, 7) == 23u);
+
+    mmx_set_u32(&a, 0, UINT32_C(0x11223344));
+    mmx_set_u32(&b, 0, UINT32_C(0xAABBCCDD));
+    r = ref_mmx_punpckldq(a, b);
+    CHECK(mmx_u32(&r, 0) == UINT32_C(0x11223344));
+    CHECK(mmx_u32(&r, 1) == UINT32_C(0xAABBCCDD));
+
+    for (unsigned i = 0; i < 8; ++i) {
+        mmx_set_u8(&a, i, (uint8_t)(i * 10u));
+        mmx_set_u8(&b, i, (uint8_t)(i * 10u + (i % 2u ? 3u : 5u)));
+    }
+    r = ref_mmx_psadbw(a, b);
+    CHECK(mmx_u16(&r, 0) == 32u);
+    for (unsigned i = 1; i < 4; ++i) CHECK(mmx_u16(&r, i) == 0u);
+
+    mmx_set_u64(&a, UINT64_C(0x0102030405060708));
+    r = ref_mmx_psllq(a, 8u);
+    CHECK(mmx_u64(&r) == UINT64_C(0x0203040506070800));
+    r = ref_mmx_psllq(a, 64u);
+    CHECK(mmx_u64(&r) == 0u);
+
+    mmx_set_u16(&a, 0, (uint16_t)-1);
+    mmx_set_u16(&a, 1, 0u);
+    mmx_set_u16(&a, 2, 255u);
+    mmx_set_u16(&a, 3, 300u);
+    mmx_set_u16(&b, 0, 1u);
+    mmx_set_u16(&b, 1, 2u);
+    mmx_set_u16(&b, 2, 3u);
+    mmx_set_u16(&b, 3, 4u);
+    r = ref_mmx_packuswb(a, b);
+    CHECK(mmx_u8(&r, 0) == 0u && mmx_u8(&r, 1) == 0u);
+    CHECK(mmx_u8(&r, 2) == 255u && mmx_u8(&r, 3) == 255u);
+    CHECK(mmx_u8(&r, 4) == 1u && mmx_u8(&r, 7) == 4u);
+
+    /* Explicit XMM double/qword overlay, both 64-bit lanes. */
+    xmm_set_f64(&x, 0, 1.5);
+    xmm_set_f64(&x, 1, -2.25);
+    CHECK(xmm_f64(&x, 0) == 1.5 && xmm_f64(&x, 1) == -2.25);
+    CHECK(xmm_u64(&x, 0) == UINT64_C(0x3FF8000000000000));
+    CHECK(xmm_u64(&x, 1) == UINT64_C(0xC002000000000000));
 
     puts("PASS: byte-backed XMM/MMX lane reference on this host");
     return 0;
