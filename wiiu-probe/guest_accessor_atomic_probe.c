@@ -206,6 +206,8 @@ int main(void)
     Worker workers[4];
     const uint32_t addresses[2] = { 8u, 9u };
 
+    guest_wr8(0u, UINT8_C(0x5A));
+    CHECK(guest_rd8(0u) == UINT8_C(0x5A));
     guest_wr16(1u, UINT16_C(0xA1B2));
     CHECK(guest_rd16(1u) == UINT16_C(0xA1B2));
     guest_wr32(3u, UINT32_C(0x12345678));
@@ -214,6 +216,7 @@ int main(void)
     CHECK(guest_rd64(5u) == UINT64_C(0x0123456789ABCDEF));
     guest_wrf(17u, -0.0f);
     { uint32_t bits = guest_rd32(17u); CHECK(bits == UINT32_C(0x80000000)); }
+    CHECK(guest_rdf(17u) == 0.0f && (guest_rd32(17u) >> 31) == 1u);
     guest_wrd(21u, 12345.125);
     CHECK(guest_rdd(21u) == 12345.125);
 
