@@ -7,6 +7,7 @@
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
+#define RECOMP_GENERATED_CODE 1
 #include "recomp_types.h"
 
 ptrdiff_t g_xbox_mem_offset;
@@ -25,11 +26,6 @@ static void set_u32_le(unsigned offset, uint32_t v)
     guest_backing[offset + 3] = (uint8_t)(v >> 24);
 }
 
-static void set_u16_le(unsigned offset, uint16_t v)
-{
-    guest_backing[offset + 0] = (uint8_t)v;
-    guest_backing[offset + 1] = (uint8_t)(v >> 8);
-}
 
 static __attribute__((used)) int test_xmm_guest_memory(void)
 {
