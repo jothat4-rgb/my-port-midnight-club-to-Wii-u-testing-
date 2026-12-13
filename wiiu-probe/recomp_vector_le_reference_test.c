@@ -174,6 +174,14 @@ int main(void)
     CHECK(mmx_u16(&r, 2) == mmx_u16(&a, 1));
     CHECK(mmx_u16(&r, 3) == mmx_u16(&b, 1));
 
+    for (unsigned i = 0; i < 4; ++i) {
+        mmx_set_u16(&a, i, (uint16_t)(i + 1u));
+        mmx_set_u16(&b, i, (uint16_t)(i + 5u));
+    }
+    r = ref_mmx_pmaddwd(a, b);
+    CHECK(mmx_u32(&r, 0) == 17u);
+    CHECK(mmx_u32(&r, 1) == 53u);
+
     for (unsigned i = 0; i < 8; ++i)
         mmx_set_u8(&a, i, (uint8_t)((i & 1u) ? 0x7Fu : 0x80u));
     CHECK(ref_mmx_pmovmskb(a) == UINT32_C(0x55));
