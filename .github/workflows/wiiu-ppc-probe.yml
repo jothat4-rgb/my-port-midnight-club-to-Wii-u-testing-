@@ -33,6 +33,14 @@ jobs:
             -o guest_memory_le_probe_host
           ./guest_memory_le_probe_host
 
+
+      - name: Run atomic and MMX lane host tests
+        run: |
+          cc -std=c11 -O2 -Wall -Wextra -Werror -pthread \
+            wiiu-probe/guest_atomic_mmx_probe.c \
+            -o guest_atomic_mmx_probe_host
+          ./guest_atomic_mmx_probe_host
+
   compile-probe:
     runs-on: ubuntu-latest
     container:
@@ -133,6 +141,25 @@ jobs:
 
           echo "===== NEW NON-VOLATILE ASSEMBLY ====="
           cat build/wiiu-probe/guest_memory_le_probe_nonvolatile.s
+
+      - name: Compile and inspect PowerPC atomic and MMX lane probes
+        run: |
+          export PATH="$DEVKITPPC/bin:$PATH"
+          common_flags="-std=c11 -mcpu=750 -mhard-float -O2 -Wall -Wextra -Werror -ffreestanding -fno-builtin"
+
+          powerpc-eabi-gcc $common_flags -DPROBE_COMPILE_ONLY \
+            -c wiiu-probe/guest_atomic_mmx_probe.c \
+            -o build/wiiu-probe/guest_atomic_mmx_probe.o
+          powerpc-eabi-gcc $common_flags -DPROBE_COMPILE_ONLY \
+            -S wiiu-probe/guest_atomic_mmx_probe.c \
+            -o build/wiiu-probe/guest_atomic_mmx_probe.s
+
+          echo "===== PPC ATOMIC/MMX ASSEMBLY ====="
+          cat build/wiiu-probe/guest_atomic_mmx_probe.s
+          powerpc-eabi-objdump -dr build/wiiu-probe/guest_atomic_mmx_probe.o
+
+          grep -Eq 'lwarx' build/wiiu-probe/guest_atomic_mmx_probe.s
+          grep -Eq 'stwcx' build/wiiu-probe/guest_atomic_mmx_probe.s
 
       - name: Check guest-memory PowerPC assembly
         run: |
