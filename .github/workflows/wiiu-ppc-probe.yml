@@ -207,7 +207,7 @@ jobs:
       - name: Compile actual XMM and MMX runtime helpers for PowerPC
         run: |
           export PATH="$DEVKITPPC/bin:$PATH"
-          common_flags="-std=c11 -mcpu=750 -mhard-float -O2 -Wall -Wextra -Werror -ffreestanding -fno-builtin -Ixboxrecomp/templates/runtime"
+          common_flags="-std=c11 -mcpu=750 -mhard-float -O2 -Wall -Wextra -Werror -ffreestanding -fno-builtin -DRECOMP_GENERATED_CODE=1 -Ixboxrecomp/templates/runtime"
 
           powerpc-eabi-gcc $common_flags -DPROBE_COMPILE_ONLY \
             -c wiiu-probe/recomp_vector_runtime_probe.c \
