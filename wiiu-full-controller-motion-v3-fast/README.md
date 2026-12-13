@@ -3,7 +3,7 @@
 Separate faster-reporting test. The original v2 and the original button-test repository remain unchanged.
 
 - Wii U keeps polling VPAD input in the main loop (approximately every 4 ms).
-- Phone report target is every 50 ms (20 reports per second), which is five times as frequent as v2's 100 ms reporting.
+- Phone report target is every 50 ms (20 reports per second), which is twice as frequent as v2's 100 ms reporting.
 - The phone receiver flushes each sample to disk immediately; its console progress message appears every 10 samples.
 - Captures buttons, both analog sticks, accelerometer, gyro, angles, magnetometer, direction vectors, touch data and controller status.
 - Phone IP: `10.197.195.254`; UDP port: `47650`.
