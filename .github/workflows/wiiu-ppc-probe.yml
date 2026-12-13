@@ -76,6 +76,37 @@ jobs:
             -o build/wiiu-probe/guest_memory_scalar_order_probe.s
           powerpc-eabi-objdump -dr build/wiiu-probe/guest_memory_scalar_order_probe.o
 
+      - name: Probe optimized guest-memory accessors with and without volatile
+        run: |
+          export PATH="$DEVKITPPC/bin:$PATH"
+          common_flags="-std=c11 -mcpu=750 -mhard-float -O2 -Wall -Wextra -Werror -Iwiiu-probe"
+
+          # Default header behavior: every guest byte access is volatile.
+          powerpc-eabi-gcc $common_flags \
+            -c wiiu-probe/guest_memory_le_optimization_probe.c \
+            -o build/wiiu-probe/guest_memory_le_volatile_o2.o
+          powerpc-eabi-gcc $common_flags \
+            -S wiiu-probe/guest_memory_le_optimization_probe.c \
+            -o build/wiiu-probe/guest_memory_le_volatile_o2.s
+
+          # Comparison only: explicitly remove volatile from guest byte accesses.
+          powerpc-eabi-gcc $common_flags -DRECOMP_MEM_VOLATILE= \
+            -c wiiu-probe/guest_memory_le_optimization_probe.c \
+            -o build/wiiu-probe/guest_memory_le_nonvolatile_o2.o
+          powerpc-eabi-gcc $common_flags -DRECOMP_MEM_VOLATILE= \
+            -S wiiu-probe/guest_memory_le_optimization_probe.c \
+            -o build/wiiu-probe/guest_memory_le_nonvolatile_o2.s
+
+          echo "===== VOLATILE O2 ASSEMBLY ====="
+          cat build/wiiu-probe/guest_memory_le_volatile_o2.s
+          echo "===== NON-VOLATILE O2 ASSEMBLY ====="
+          cat build/wiiu-probe/guest_memory_le_nonvolatile_o2.s
+
+          echo "===== VOLATILE OBJECT DISASSEMBLY ====="
+          powerpc-eabi-objdump -dr build/wiiu-probe/guest_memory_le_volatile_o2.o
+          echo "===== NON-VOLATILE OBJECT DISASSEMBLY ====="
+          powerpc-eabi-objdump -dr build/wiiu-probe/guest_memory_le_nonvolatile_o2.o
+
       - name: Verify PowerPC object formats
         run: |
           export PATH="$DEVKITPPC/bin:$PATH"
