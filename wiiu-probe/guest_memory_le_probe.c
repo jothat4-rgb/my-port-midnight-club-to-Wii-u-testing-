@@ -2,7 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "xbox_guest_memory_le.h"
+#include "recomp_guest_memory_le.h"
 
 #if defined(__GNUC__)
 #define PROBE_NOINLINE __attribute__((noinline))
