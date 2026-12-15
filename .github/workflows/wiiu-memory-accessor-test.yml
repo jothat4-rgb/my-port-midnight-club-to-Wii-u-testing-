@@ -1,0 +1,56 @@
+name: Wii U memory accessor tests
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - wiiu-memory-fix
+    paths:
+      - "xboxrecomp/templates/runtime/recomp_guest_memory_le.h"
+      - "wiiu-probe/guest_memory_le_test.c"
+      - "wiiu-probe/guest_memory_le_probe.c"
+      - ".github/workflows/wiiu-memory-accessor-test.yml"
+
+jobs:
+  host-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Test production runtime little-endian helpers on host
+        run: |
+          cc -std=c11 -O2 -Wall -Wextra -Werror \
+            -Ixboxrecomp/templates/runtime \
+            wiiu-probe/guest_memory_le_test.c -lm \
+            -o guest_memory_le_test
+          ./guest_memory_le_test
+
+          cc -std=c11 -O2 -Wall -Wextra -Werror -DRUN_HOST_PROBE_TEST \
+            -Ixboxrecomp/templates/runtime \
+            wiiu-probe/guest_memory_le_probe.c -lm \
+            -o guest_memory_le_probe
+          ./guest_memory_le_probe
+
+  big-endian-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install big-endian PowerPC emulator and compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-powerpc-linux-gnu qemu-user
+
+      - name: Execute production runtime helpers on big-endian PowerPC
+        run: |
+          powerpc-linux-gnu-gcc -std=c11 -O2 -static -Wall -Wextra -Werror \
+            -Ixboxrecomp/templates/runtime \
+            wiiu-probe/guest_memory_le_test.c -lm \
+            -o guest_memory_le_test_ppc
+          qemu-ppc ./guest_memory_le_test_ppc
+
+          powerpc-linux-gnu-gcc -std=c11 -O2 -static -Wall -Wextra -Werror \
+            -DRUN_HOST_PROBE_TEST \
+            -Ixboxrecomp/templates/runtime \
+            wiiu-probe/guest_memory_le_probe.c -lm \
+            -o guest_memory_le_probe_ppc
+          qemu-ppc ./guest_memory_le_probe_ppc
