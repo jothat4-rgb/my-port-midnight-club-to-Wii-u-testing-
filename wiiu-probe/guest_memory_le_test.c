@@ -2,7 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
-#include "xbox_guest_memory_le.h"
+#include "recomp_guest_memory_le.h"
 
 static int check(int ok, const char *name)
 {
