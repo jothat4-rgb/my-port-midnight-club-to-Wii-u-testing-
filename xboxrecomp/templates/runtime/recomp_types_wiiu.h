@@ -558,7 +558,7 @@ static inline void recomp_memd_write(uint32_t va, double v) {
  */
 #if defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && \
     (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__)
-#error "Wii U big-endian build: generated MEM16/MEM32 lvalue stores must be rewritten to MEM16_WRITE/MEM32_WRITE first"
+#error "Wii U big-endian build blocked: generated memory stores and MMX/XMM mixed-width lane accesses need endian-safe rewrites first"
 #else
 #define MEM8(addr)   (*(RECOMP_MEM_VOLATILE uint8_t  *)XBOX_PTR(addr))
 #define MEM16(addr)  (*(RECOMP_MEM_VOLATILE uint16_t *)XBOX_PTR(addr))
@@ -610,6 +610,13 @@ void     xbox_mmio_write(uint32_t va, uint32_t val, unsigned size);
  * being the unordered form) and the header stays portable.
  * ================================================================ */
 
+/*
+ * IMPORTANT: This union's 32-bit and float lane views are usable as logical
+ * lanes, but its 64-bit/double overlays are not endian-neutral: on a
+ * big-endian host, q[0]/d[0] combine the two 32-bit lanes in the opposite
+ * order. Keep cross-lane operations explicit (u[0]/u[1], etc.). Direct
+ * generated-code d[]/q[] access still needs accessor rewriting before PPC.
+ */
 #ifndef RECOMP_XMM_DEFINED
 #define RECOMP_XMM_DEFINED
 typedef union RecompXmm {
@@ -1256,6 +1263,12 @@ extern volatile uint64_t g_icall_guard_misses;
  * hardware exists to let software avoid.
  * ================================================================ */
 
+/*
+ * IMPORTANT: The overlapping byte/word/dword/qword arrays rely on
+ * little-endian union layout. A big-endian host cannot make ub[], uw[],
+ * ud[] and q all expose the same logical x86 lane order through a C union.
+ * Generated MMX lane reads/writes must use explicit lane accessors on PPC.
+ */
 #ifndef RECOMP_MMX_DEFINED
 #define RECOMP_MMX_DEFINED
 typedef union RecompMmx {
