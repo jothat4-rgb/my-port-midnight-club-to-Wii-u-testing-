@@ -41,8 +41,8 @@
  *   (__SEH_prolog's scope table, _alloca probes, "mov eax, [esp]").
  */
 
-#ifndef RECOMP_TYPES_H
-#define RECOMP_TYPES_H
+#ifndef RECOMP_TYPES_WIIU_H
+#define RECOMP_TYPES_WIIU_H
 
 #include <stdint.h>
 #include <stddef.h>
@@ -486,20 +486,90 @@ void recomp_trace_esp(const char *name, const char *tag);
 #define RECOMP_MEM_VOLATILE volatile
 #endif
 
-/** Read/write N bytes at a flat Xbox memory address. */
+/*
+ * Explicit value accesses always interpret guest bytes as Xbox little-endian.
+ * These are the safe interface for PowerPC and other big-endian hosts.
+ * Stores are functions/macros rather than lvalues; C cannot make
+ * MEM32(address) = value perform byte swapping portably.
+ */
+static inline uint8_t recomp_mem8_read(uint32_t va) {
+    return xbox_le_read8((RECOMP_MEM_VOLATILE uint8_t *)XBOX_PTR(va));
+}
+static inline uint16_t recomp_mem16_read(uint32_t va) {
+    return xbox_le_read16((RECOMP_MEM_VOLATILE uint8_t *)XBOX_PTR(va));
+}
+static inline uint32_t recomp_mem32_read(uint32_t va) {
+    return xbox_le_read32((RECOMP_MEM_VOLATILE uint8_t *)XBOX_PTR(va));
+}
+static inline uint64_t recomp_mem64_read(uint32_t va) {
+    return xbox_le_read64((RECOMP_MEM_VOLATILE uint8_t *)XBOX_PTR(va));
+}
+static inline int8_t recomp_smem8_read(uint32_t va) { return (int8_t)recomp_mem8_read(va); }
+static inline int16_t recomp_smem16_read(uint32_t va) { return (int16_t)recomp_mem16_read(va); }
+static inline int32_t recomp_smem32_read(uint32_t va) { return (int32_t)recomp_mem32_read(va); }
+static inline int64_t recomp_smem64_read(uint32_t va) { return (int64_t)recomp_mem64_read(va); }
+static inline float recomp_memf_read(uint32_t va) {
+    return xbox_le_readf((RECOMP_MEM_VOLATILE uint8_t *)XBOX_PTR(va));
+}
+static inline double recomp_memd_read(uint32_t va) {
+    return xbox_le_readd((RECOMP_MEM_VOLATILE uint8_t *)XBOX_PTR(va));
+}
+static inline void recomp_mem8_write(uint32_t va, uint8_t v) {
+    xbox_le_write8((RECOMP_MEM_VOLATILE uint8_t *)XBOX_PTR(va), v);
+}
+static inline void recomp_mem16_write(uint32_t va, uint16_t v) {
+    xbox_le_write16((RECOMP_MEM_VOLATILE uint8_t *)XBOX_PTR(va), v);
+}
+static inline void recomp_mem32_write(uint32_t va, uint32_t v) {
+    xbox_le_write32((RECOMP_MEM_VOLATILE uint8_t *)XBOX_PTR(va), v);
+}
+static inline void recomp_mem64_write(uint32_t va, uint64_t v) {
+    xbox_le_write64((RECOMP_MEM_VOLATILE uint8_t *)XBOX_PTR(va), v);
+}
+static inline void recomp_memf_write(uint32_t va, float v) {
+    xbox_le_writef((RECOMP_MEM_VOLATILE uint8_t *)XBOX_PTR(va), v);
+}
+static inline void recomp_memd_write(uint32_t va, double v) {
+    xbox_le_writed((RECOMP_MEM_VOLATILE uint8_t *)XBOX_PTR(va), v);
+}
+
+#define MEM8_READ(addr)   recomp_mem8_read((uint32_t)(addr))
+#define MEM16_READ(addr)  recomp_mem16_read((uint32_t)(addr))
+#define MEM32_READ(addr)  recomp_mem32_read((uint32_t)(addr))
+#define MEM64_READ(addr)  recomp_mem64_read((uint32_t)(addr))
+#define SMEM8_READ(addr)  recomp_smem8_read((uint32_t)(addr))
+#define SMEM16_READ(addr) recomp_smem16_read((uint32_t)(addr))
+#define SMEM32_READ(addr) recomp_smem32_read((uint32_t)(addr))
+#define SMEM64_READ(addr) recomp_smem64_read((uint32_t)(addr))
+#define MEMF_READ(addr)   recomp_memf_read((uint32_t)(addr))
+#define MEMD_READ(addr)   recomp_memd_read((uint32_t)(addr))
+#define MEM8_WRITE(addr,v)  recomp_mem8_write((uint32_t)(addr),(uint8_t)(v))
+#define MEM16_WRITE(addr,v) recomp_mem16_write((uint32_t)(addr),(uint16_t)(v))
+#define MEM32_WRITE(addr,v) recomp_mem32_write((uint32_t)(addr),(uint32_t)(v))
+#define MEM64_WRITE(addr,v) recomp_mem64_write((uint32_t)(addr),(uint64_t)(v))
+#define MEMF_WRITE(addr,v)  recomp_memf_write((uint32_t)(addr),(float)(v))
+#define MEMD_WRITE(addr,v)  recomp_memd_write((uint32_t)(addr),(double)(v))
+
+/*
+ * Preserve legacy lvalue syntax only on little-endian hosts. On big-endian
+ * PowerPC it silently reads/writes the wrong byte order, and no C macro can
+ * repair assignment through an lvalue. Refuse that unsafe build until the
+ * code generator rewrites stores to the explicit *_WRITE interface.
+ */
+#if defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && \
+    (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__)
+#error "Wii U big-endian build: generated MEM16/MEM32 lvalue stores must be rewritten to MEM16_WRITE/MEM32_WRITE first"
+#else
 #define MEM8(addr)   (*(RECOMP_MEM_VOLATILE uint8_t  *)XBOX_PTR(addr))
 #define MEM16(addr)  (*(RECOMP_MEM_VOLATILE uint16_t *)XBOX_PTR(addr))
 #define MEM32(addr)  (*(RECOMP_MEM_VOLATILE uint32_t *)XBOX_PTR(addr))
-
-/** Signed memory reads. */
 #define SMEM8(addr)  (*(RECOMP_MEM_VOLATILE int8_t   *)XBOX_PTR(addr))
 #define SMEM16(addr) (*(RECOMP_MEM_VOLATILE int16_t  *)XBOX_PTR(addr))
 #define SMEM32(addr) (*(RECOMP_MEM_VOLATILE int32_t  *)XBOX_PTR(addr))
 #define SMEM64(addr) (*(RECOMP_MEM_VOLATILE int64_t  *)XBOX_PTR(addr))
-
-/** Float/double memory access. */
 #define MEMF(addr)   (*(RECOMP_MEM_VOLATILE float    *)XBOX_PTR(addr))
 #define MEMD(addr)   (*(RECOMP_MEM_VOLATILE double   *)XBOX_PTR(addr))
+#endif
 
 /* Device-aware accesses, emitted only for functions in the sections given to
  * tools.recomp --mmio-sections (the XDK's DSOUND, say). Addresses at or above
@@ -512,14 +582,14 @@ uint32_t xbox_mmio_read(uint32_t va, unsigned size);
 void     xbox_mmio_write(uint32_t va, uint32_t val, unsigned size);
 #define XBOX_IS_MMIO(addr) ((uint32_t)(addr) >= XBOX_MMIO_BASE)
 #define MMIO_RD8(addr)  (XBOX_IS_MMIO(addr) ? (uint8_t)xbox_mmio_read((uint32_t)(addr), 1) : MEM8(addr))
-#define MMIO_RD16(addr) (XBOX_IS_MMIO(addr) ? (uint16_t)xbox_mmio_read((uint32_t)(addr), 2) : MEM16(addr))
-#define MMIO_RD32(addr) (XBOX_IS_MMIO(addr) ? xbox_mmio_read((uint32_t)(addr), 4) : MEM32(addr))
+#define MMIO_RD16(addr) (XBOX_IS_MMIO(addr) ? (uint16_t)xbox_mmio_read((uint32_t)(addr), 2) : MEM16_READ(addr))
+#define MMIO_RD32(addr) (XBOX_IS_MMIO(addr) ? xbox_mmio_read((uint32_t)(addr), 4) : MEM32_READ(addr))
 #define MMIO_WR8(addr, v)  do { uint32_t _ma = (uint32_t)(addr); uint8_t _mv = (uint8_t)(v); \
     if (XBOX_IS_MMIO(_ma)) xbox_mmio_write(_ma, _mv, 1); else MEM8(_ma) = _mv; } while (0)
 #define MMIO_WR16(addr, v) do { uint32_t _ma = (uint32_t)(addr); uint16_t _mv = (uint16_t)(v); \
-    if (XBOX_IS_MMIO(_ma)) xbox_mmio_write(_ma, _mv, 2); else MEM16(_ma) = _mv; } while (0)
+    if (XBOX_IS_MMIO(_ma)) xbox_mmio_write(_ma, _mv, 2); else MEM16_WRITE(_ma, _mv); } while (0)
 #define MMIO_WR32(addr, v) do { uint32_t _ma = (uint32_t)(addr); uint32_t _mv = (uint32_t)(v); \
-    if (XBOX_IS_MMIO(_ma)) xbox_mmio_write(_ma, _mv, 4); else MEM32(_ma) = _mv; } while (0)
+    if (XBOX_IS_MMIO(_ma)) xbox_mmio_write(_ma, _mv, 4); else MEM32_WRITE(_ma, _mv); } while (0)
 
 /* ================================================================
  * SSE / XMM register state
@@ -624,12 +694,14 @@ static inline void recomp_xmm_store_half(uint32_t addr, RecompXmm src,
 
 /** movlhps: dst high = src low. */
 static inline RecompXmm XMM_MOVE_LOW_TO_HIGH(RecompXmm a, RecompXmm b) {
-    RecompXmm r; r.q[0] = a.q[0]; r.q[1] = b.q[0]; return r;
+    RecompXmm r; r.u[0] = a.u[0]; r.u[1] = a.u[1];
+    r.u[2] = b.u[0]; r.u[3] = b.u[1]; return r;
 }
 
 /** movhlps: dst low = src high. */
 static inline RecompXmm XMM_MOVE_HIGH_TO_LOW(RecompXmm a, RecompXmm b) {
-    RecompXmm r; r.q[0] = b.q[1]; r.q[1] = a.q[1]; return r;
+    RecompXmm r; r.u[0] = b.u[2]; r.u[1] = b.u[3];
+    r.u[2] = a.u[2]; r.u[3] = a.u[3]; return r;
 }
 
 /* -- packed arithmetic -- */
@@ -874,7 +946,7 @@ static inline uint16_t ROR16(uint16_t val, int n) {
 #define PUSH32(sp, val) do { \
     uint32_t _pv = (uint32_t)(val); \
     (sp) -= 4; \
-    MEM32(sp) = _pv; \
+    MEM32_WRITE(sp, _pv); \
 } while(0)
 
 /**
@@ -892,7 +964,7 @@ static inline int recomp_parity8(uint32_t x) {
 
 /** Pop a 32-bit value from the simulated stack. */
 #define POP32(sp, dst) do { \
-    (dst) = MEM32(sp); \
+    (dst) = MEM32_READ(sp); \
     (sp) += 4; \
 } while(0)
 
@@ -1224,7 +1296,7 @@ RECOMP_LEAF_REG(RecompMmx, mm6) RECOMP_LEAF_REG(RecompMmx, mm7)
 #define RECOMP_ICALL_FAIL_SYNC() do { recomp_leaf_st_esp(g_esp); recomp_leaf_st_eax(g_eax); } while (0)
 
 
-static inline RecompMmx MMX_ZERO(void) { RecompMmx r; r.q = 0; return r; }
+static inline RecompMmx MMX_ZERO(void) { RecompMmx r; r.ud[0] = 0; r.ud[1] = 0; return r; }
 
 /* CVTPS2PI follows MXCSR; CVTTPS2PI truncates regardless of its rounding mode.
  * Use SSE scalar conversions to avoid touching the host x87/MMX register file.
@@ -1289,7 +1361,7 @@ static inline void MMX_STORE(uint32_t addr, RecompMmx v) {
 }
 
 static inline RecompMmx MMX_FROM32(uint32_t v) {
-    RecompMmx r; r.q = 0; r.ud[0] = v; return r;
+    RecompMmx r; r.ud[0] = v; r.ud[1] = 0; return r;
 }
 
 /* -- saturation helpers ---------------------------------------- */
@@ -1355,10 +1427,10 @@ static inline RecompMmx MMX_PMADDWD(RecompMmx a, RecompMmx b) {
 }
 
 /* -- bitwise ---------------------------------------------------- */
-static inline RecompMmx MMX_PAND(RecompMmx a, RecompMmx b)  { RecompMmx r; r.q = a.q & b.q; return r; }
-static inline RecompMmx MMX_PANDN(RecompMmx a, RecompMmx b) { RecompMmx r; r.q = ~a.q & b.q; return r; }
-static inline RecompMmx MMX_POR(RecompMmx a, RecompMmx b)   { RecompMmx r; r.q = a.q | b.q; return r; }
-static inline RecompMmx MMX_PXOR(RecompMmx a, RecompMmx b)  { RecompMmx r; r.q = a.q ^ b.q; return r; }
+static inline RecompMmx MMX_PAND(RecompMmx a, RecompMmx b)  { RecompMmx r; r.ud[0] = a.ud[0] & b.ud[0]; r.ud[1] = a.ud[1] & b.ud[1]; return r; }
+static inline RecompMmx MMX_PANDN(RecompMmx a, RecompMmx b) { RecompMmx r; r.ud[0] = ~a.ud[0] & b.ud[0]; r.ud[1] = ~a.ud[1] & b.ud[1]; return r; }
+static inline RecompMmx MMX_POR(RecompMmx a, RecompMmx b)   { RecompMmx r; r.ud[0] = a.ud[0] | b.ud[0]; r.ud[1] = a.ud[1] | b.ud[1]; return r; }
+static inline RecompMmx MMX_PXOR(RecompMmx a, RecompMmx b)  { RecompMmx r; r.ud[0] = a.ud[0] ^ b.ud[0]; r.ud[1] = a.ud[1] ^ b.ud[1]; return r; }
 
 /* -- shifts -----------------------------------------------------
  * A count at or past the lane width gives zero for the logical shifts and a
@@ -1379,10 +1451,20 @@ RECOMP_MMX_SHIFT(MMX_PSLLD, 2, ud, 32, (uint32_t)(a.ud[i] << cnt))
 RECOMP_MMX_SHIFT(MMX_PSRLD, 2, ud, 32, (uint32_t)(a.ud[i] >> cnt))
 
 static inline RecompMmx MMX_PSLLQ(RecompMmx a, uint64_t cnt) {
-    RecompMmx r; r.q = (cnt >= 64) ? 0 : (a.q << cnt); return r;
+    RecompMmx r;
+    if (cnt >= 64) { r.ud[0] = 0; r.ud[1] = 0; }
+    else if (cnt == 0) { r.ud[0] = a.ud[0]; r.ud[1] = a.ud[1]; }
+    else if (cnt >= 32) { r.ud[0] = 0; r.ud[1] = a.ud[0] << (cnt - 32); }
+    else { r.ud[0] = a.ud[0] << cnt; r.ud[1] = (a.ud[1] << cnt) | (a.ud[0] >> (32 - cnt)); }
+    return r;
 }
 static inline RecompMmx MMX_PSRLQ(RecompMmx a, uint64_t cnt) {
-    RecompMmx r; r.q = (cnt >= 64) ? 0 : (a.q >> cnt); return r;
+    RecompMmx r;
+    if (cnt >= 64) { r.ud[0] = 0; r.ud[1] = 0; }
+    else if (cnt == 0) { r.ud[0] = a.ud[0]; r.ud[1] = a.ud[1]; }
+    else if (cnt >= 32) { r.ud[0] = a.ud[1] >> (cnt - 32); r.ud[1] = 0; }
+    else { r.ud[0] = (a.ud[0] >> cnt) | (a.ud[1] << (32 - cnt)); r.ud[1] = a.ud[1] >> cnt; }
+    return r;
 }
 static inline RecompMmx MMX_PSRAW(RecompMmx a, uint64_t cnt) {
     RecompMmx r; int i; uint64_t c = (cnt >= 16) ? 15 : cnt;
@@ -1512,4 +1594,4 @@ static inline RecompMmx MMX_PSADBW(RecompMmx a, RecompMmx b) {
 void recomp_unimpl(const char *text, uint32_t va);
 #define RECOMP_UNIMPL(_text, _va) recomp_unimpl((_text), (_va))
 
-#endif /* RECOMP_TYPES_H */
+#endif /* RECOMP_TYPES_WIIU_H */
