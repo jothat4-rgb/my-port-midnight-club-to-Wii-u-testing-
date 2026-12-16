@@ -640,11 +640,10 @@ void     xbox_mmio_write(uint32_t va, uint32_t val, unsigned size);
  * ================================================================ */
 
 /*
- * IMPORTANT: This union's 32-bit and float lane views are usable as logical
- * lanes, but its 64-bit/double overlays are not endian-neutral: on a
- * big-endian host, q[0]/d[0] combine the two 32-bit lanes in the opposite
- * order. Keep cross-lane operations explicit (u[0]/u[1], etc.). Direct
- * generated-code d[]/q[] access still needs accessor rewriting before PPC.
+ * The union is explicitly assigned little-endian scalar storage order on
+ * big-endian GCC. Its byte, word, dword, float, double and qword views
+ * therefore retain the Xbox lane ordering, including direct generated-code
+ * access to the overlapping fields.
  */
 #ifndef RECOMP_XMM_DEFINED
 #define RECOMP_XMM_DEFINED
@@ -1293,10 +1292,9 @@ extern volatile uint64_t g_icall_guard_misses;
  * ================================================================ */
 
 /*
- * IMPORTANT: The overlapping byte/word/dword/qword arrays rely on
- * little-endian union layout. A big-endian host cannot make ub[], uw[],
- * ud[] and q all expose the same logical x86 lane order through a C union.
- * Generated MMX lane reads/writes must use explicit lane accessors on PPC.
+ * RECOMP_LE_STORAGE applies little-endian scalar storage order to every
+ * overlapping view, preserving the x86 byte/word/dword/qword lane numbering
+ * on a big-endian PowerPC host.
  */
 #ifndef RECOMP_MMX_DEFINED
 #define RECOMP_MMX_DEFINED
