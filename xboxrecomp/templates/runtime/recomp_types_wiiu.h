@@ -487,10 +487,45 @@ void recomp_trace_esp(const char *name, const char *tag);
 #endif
 
 /*
- * Explicit value accesses always interpret guest bytes as Xbox little-endian.
- * These are the safe interface for PowerPC and other big-endian hosts.
- * Stores are functions/macros rather than lvalues; C cannot make
- * MEM32(address) = value perform byte swapping portably.
+ * Wii U PowerPC is big-endian, while Xbox guest memory and x86 register
+ * lanes are little-endian. GCC's scalar_storage_order attribute gives
+ * packed scalar proxy fields and register unions the guest's byte order
+ * without changing generated-code lvalue syntax.
+ */
+#if defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && \
+    (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__)
+# if defined(__has_attribute)
+#  if __has_attribute(scalar_storage_order)
+#   define RECOMP_LE_STORAGE __attribute__((scalar_storage_order("little-endian")))
+#  else
+#   error "Wii U build requires GCC scalar_storage_order support"
+#  endif
+# elif defined(__GNUC__) && (__GNUC__ >= 6)
+#  define RECOMP_LE_STORAGE __attribute__((scalar_storage_order("little-endian")))
+# else
+#  error "Wii U build requires GCC 6+ scalar_storage_order support"
+# endif
+#else
+# define RECOMP_LE_STORAGE
+#endif
+
+/*
+ * Packed one-field proxies preserve the original MEMxx(addr) lvalue form
+ * while telling GCC that the pointed-to scalar is stored little-endian.
+ * Packed access also permits x86-style unaligned guest accesses.
+ */
+typedef struct RECOMP_LE_STORAGE __attribute__((packed)) { uint16_t value; } recomp_le16_ref;
+typedef struct RECOMP_LE_STORAGE __attribute__((packed)) { uint32_t value; } recomp_le32_ref;
+typedef struct RECOMP_LE_STORAGE __attribute__((packed)) { uint64_t value; } recomp_le64_ref;
+typedef struct RECOMP_LE_STORAGE __attribute__((packed)) { int16_t value; } recomp_les16_ref;
+typedef struct RECOMP_LE_STORAGE __attribute__((packed)) { int32_t value; } recomp_les32_ref;
+typedef struct RECOMP_LE_STORAGE __attribute__((packed)) { int64_t value; } recomp_les64_ref;
+typedef struct RECOMP_LE_STORAGE __attribute__((packed)) { float value; } recomp_lef_ref;
+typedef struct RECOMP_LE_STORAGE __attribute__((packed)) { double value; } recomp_led_ref;
+
+/*
+ * Explicit value accessors remain available for code that wants ordinary
+ * values instead of lvalues. They are bytewise and safe for unaligned data.
  */
 static inline uint8_t recomp_mem8_read(uint32_t va) {
     return xbox_le_read8((RECOMP_MEM_VOLATILE uint8_t *)XBOX_PTR(va));
@@ -551,25 +586,19 @@ static inline void recomp_memd_write(uint32_t va, double v) {
 #define MEMD_WRITE(addr,v)  recomp_memd_write((uint32_t)(addr),(double)(v))
 
 /*
- * Preserve legacy lvalue syntax only on little-endian hosts. On big-endian
- * PowerPC it silently reads/writes the wrong byte order, and no C macro can
- * repair assignment through an lvalue. Refuse that unsafe build until the
- * code generator rewrites stores to the explicit *_WRITE interface.
+ * Legacy lvalue macros now work on big-endian GCC too: the packed proxy
+ * member has little-endian scalar storage order, including assignments.
+ * Byte accesses need no conversion.
  */
-#if defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && \
-    (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__)
-#error "Wii U big-endian build blocked: generated memory stores and MMX/XMM mixed-width lane accesses need endian-safe rewrites first"
-#else
-#define MEM8(addr)   (*(RECOMP_MEM_VOLATILE uint8_t  *)XBOX_PTR(addr))
-#define MEM16(addr)  (*(RECOMP_MEM_VOLATILE uint16_t *)XBOX_PTR(addr))
-#define MEM32(addr)  (*(RECOMP_MEM_VOLATILE uint32_t *)XBOX_PTR(addr))
-#define SMEM8(addr)  (*(RECOMP_MEM_VOLATILE int8_t   *)XBOX_PTR(addr))
-#define SMEM16(addr) (*(RECOMP_MEM_VOLATILE int16_t  *)XBOX_PTR(addr))
-#define SMEM32(addr) (*(RECOMP_MEM_VOLATILE int32_t  *)XBOX_PTR(addr))
-#define SMEM64(addr) (*(RECOMP_MEM_VOLATILE int64_t  *)XBOX_PTR(addr))
-#define MEMF(addr)   (*(RECOMP_MEM_VOLATILE float    *)XBOX_PTR(addr))
-#define MEMD(addr)   (*(RECOMP_MEM_VOLATILE double   *)XBOX_PTR(addr))
-#endif
+#define MEM8(addr)   (*(RECOMP_MEM_VOLATILE uint8_t *)XBOX_PTR(addr))
+#define MEM16(addr)  (((RECOMP_MEM_VOLATILE recomp_le16_ref *)XBOX_PTR(addr))->value)
+#define MEM32(addr)  (((RECOMP_MEM_VOLATILE recomp_le32_ref *)XBOX_PTR(addr))->value)
+#define SMEM8(addr)  (*(RECOMP_MEM_VOLATILE int8_t *)XBOX_PTR(addr))
+#define SMEM16(addr) (((RECOMP_MEM_VOLATILE recomp_les16_ref *)XBOX_PTR(addr))->value)
+#define SMEM32(addr) (((RECOMP_MEM_VOLATILE recomp_les32_ref *)XBOX_PTR(addr))->value)
+#define SMEM64(addr) (((RECOMP_MEM_VOLATILE recomp_les64_ref *)XBOX_PTR(addr))->value)
+#define MEMF(addr)   (((RECOMP_MEM_VOLATILE recomp_lef_ref *)XBOX_PTR(addr))->value)
+#define MEMD(addr)   (((RECOMP_MEM_VOLATILE recomp_led_ref *)XBOX_PTR(addr))->value)
 
 /* Device-aware accesses, emitted only for functions in the sections given to
  * tools.recomp --mmio-sections (the XDK's DSOUND, say). Addresses at or above
@@ -619,7 +648,7 @@ void     xbox_mmio_write(uint32_t va, uint32_t val, unsigned size);
  */
 #ifndef RECOMP_XMM_DEFINED
 #define RECOMP_XMM_DEFINED
-typedef union RecompXmm {
+typedef union RECOMP_LE_STORAGE RecompXmm {
     float    f[4];
     double   d[2];
     uint32_t u[4];
@@ -1271,7 +1300,7 @@ extern volatile uint64_t g_icall_guard_misses;
  */
 #ifndef RECOMP_MMX_DEFINED
 #define RECOMP_MMX_DEFINED
-typedef union RecompMmx {
+typedef union RECOMP_LE_STORAGE RecompMmx {
     int8_t   b[8];
     uint8_t  ub[8];
     int16_t  w[4];
