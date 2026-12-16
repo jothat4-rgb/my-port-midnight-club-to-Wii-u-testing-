@@ -47,6 +47,7 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <string.h>
+#include "recomp_guest_memory_le.h"
 /* math.h is load-bearing, and its absence was invisible.
  *
  * The lifter emits sqrt() and fabs() for fsqrt/fabs -- 146 of them in one of
@@ -580,14 +581,22 @@ static inline RecompXmm XMM_SCALAR_BITS(uint32_t bits) {
 
 static inline RecompXmm XMM_MEM(uint32_t addr) {
     RecompXmm r;
-    r.u[0] = MEM32(addr);      r.u[1] = MEM32(addr + 4);
-    r.u[2] = MEM32(addr + 8);  r.u[3] = MEM32(addr + 12);
+    RECOMP_MEM_VOLATILE uint8_t *p =
+        (RECOMP_MEM_VOLATILE uint8_t *)XBOX_PTR(addr);
+    r.u[0] = xbox_le_read32(p);
+    r.u[1] = xbox_le_read32(p + 4);
+    r.u[2] = xbox_le_read32(p + 8);
+    r.u[3] = xbox_le_read32(p + 12);
     return r;
 }
 
 static inline void XMM_STORE(uint32_t addr, RecompXmm v) {
-    MEM32(addr)      = v.u[0]; MEM32(addr + 4)  = v.u[1];
-    MEM32(addr + 8)  = v.u[2]; MEM32(addr + 12) = v.u[3];
+    RECOMP_MEM_VOLATILE uint8_t *p =
+        (RECOMP_MEM_VOLATILE uint8_t *)XBOX_PTR(addr);
+    xbox_le_write32(p,      v.u[0]);
+    xbox_le_write32(p + 4,  v.u[1]);
+    xbox_le_write32(p + 8,  v.u[2]);
+    xbox_le_write32(p + 12, v.u[3]);
 }
 
 /* movlps/movhps move 8 bytes into or out of one half, leaving the
@@ -599,14 +608,18 @@ static inline void XMM_STORE(uint32_t addr, RecompXmm v) {
 
 static inline void recomp_xmm_load_half(RecompXmm *dst, uint32_t addr,
                                         int high) {
-    dst->u[high * 2]     = MEM32(addr);
-    dst->u[high * 2 + 1] = MEM32(addr + 4);
+    RECOMP_MEM_VOLATILE uint8_t *p =
+        (RECOMP_MEM_VOLATILE uint8_t *)XBOX_PTR(addr);
+    dst->u[high * 2]     = xbox_le_read32(p);
+    dst->u[high * 2 + 1] = xbox_le_read32(p + 4);
 }
 
 static inline void recomp_xmm_store_half(uint32_t addr, RecompXmm src,
                                          int high) {
-    MEM32(addr)     = src.u[high * 2];
-    MEM32(addr + 4) = src.u[high * 2 + 1];
+    RECOMP_MEM_VOLATILE uint8_t *p =
+        (RECOMP_MEM_VOLATILE uint8_t *)XBOX_PTR(addr);
+    xbox_le_write32(p,     src.u[high * 2]);
+    xbox_le_write32(p + 4, src.u[high * 2 + 1]);
 }
 
 /** movlhps: dst high = src low. */
@@ -1261,12 +1274,18 @@ static inline RecompXmm XMM_FROM_PI(RecompXmm dst, RecompMmx src)
 
 static inline RecompMmx MMX_MEM(uint32_t addr) {
     RecompMmx r;
-    memcpy(&r, (const void *)XBOX_PTR(addr), 8);
+    RECOMP_MEM_VOLATILE uint8_t *p =
+        (RECOMP_MEM_VOLATILE uint8_t *)XBOX_PTR(addr);
+    r.ud[0] = xbox_le_read32(p);
+    r.ud[1] = xbox_le_read32(p + 4);
     return r;
 }
 
 static inline void MMX_STORE(uint32_t addr, RecompMmx v) {
-    memcpy((void *)XBOX_PTR(addr), &v, 8);
+    RECOMP_MEM_VOLATILE uint8_t *p =
+        (RECOMP_MEM_VOLATILE uint8_t *)XBOX_PTR(addr);
+    xbox_le_write32(p,     v.ud[0]);
+    xbox_le_write32(p + 4, v.ud[1]);
 }
 
 static inline RecompMmx MMX_FROM32(uint32_t v) {
