@@ -1,0 +1,67 @@
+name: MC3 XBE Parser
+
+on:
+  workflow_dispatch:
+    inputs:
+      xbe_path:
+        description: "Repository path to the Remix default.xbe"
+        required: true
+        default: "game-remix/default.xbe"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  parse-xbe:
+    name: Parse MC3 Remix XBE
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out project
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Verify XBE is available
+        env:
+          XBE_PATH: ${{ inputs.xbe_path }}
+        run: |
+          set -euo pipefail
+          if [ ! -f "$GITHUB_WORKSPACE/$XBE_PATH" ]; then
+            echo "::error::The XBE file was not found at '$XBE_PATH'. Add the user's own default.xbe to the repository at that path, or enter its actual repository path when starting this workflow."
+            exit 1
+          fi
+          if [ "$(dd if="$GITHUB_WORKSPACE/$XBE_PATH" bs=1 count=4 2>/dev/null)" != "XBEH" ]; then
+            echo "::error::The selected file does not begin with the expected XBEH signature."
+            exit 1
+          fi
+          echo "XBE file found; signature check passed."
+          ls -lh "$GITHUB_WORKSPACE/$XBE_PATH"
+
+      - name: Run XBE parser
+        env:
+          XBE_PATH: ${{ inputs.xbe_path }}
+        working-directory: xboxrecomp
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/work-remix/analysis"
+          python -m tools.xbe_parser \
+            "$GITHUB_WORKSPACE/$XBE_PATH" \
+            --json "$GITHUB_WORKSPACE/work-remix/analysis/xbe_analysis.json" \
+            --quiet 2>&1 | tee "$GITHUB_WORKSPACE/work-remix/analysis/xbe_parser.log"
+          test -s "$GITHUB_WORKSPACE/work-remix/analysis/xbe_analysis.json"
+          echo "Parser completed and produced a non-empty JSON report."
+
+      - name: Upload parser report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mc3-remix-xbe-parser-report
+          path: work-remix/analysis/
+          if-no-files-found: warn
+          retention-days: 14
